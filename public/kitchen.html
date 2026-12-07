@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cook &amp; Kitchen Display — Tapri &amp; Brew Cafe</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">CK</div>
+        <div>
+          <h1>Cook / Kitchen Display</h1>
+          <p><span class="live-dot"></span>Live order stream • Updates customer phones automatically</p>
+        </div>
+      </div>
+
+      <div class="nav-pills">
+        <button id="soundToggleBtn" class="nav-pill" type="button">🔔 Sound: ON</button>
+        <a class="nav-pill" href="/">Order Page</a>
+        <a class="nav-pill active" href="/kitchen">Cook / Kitchen</a>
+        <a class="nav-pill" href="/admin">Table QRs</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container-wide">
+    <section class="stats-grid">
+      <div class="stat-card">
+        <span>New / Pending</span>
+        <strong id="statPending">0</strong>
+      </div>
+      <div class="stat-card">
+        <span>Cooking Now</span>
+        <strong id="statPreparing">0</strong>
+      </div>
+      <div class="stat-card">
+        <span>Ready for Pickup</span>
+        <strong id="statReady">0</strong>
+      </div>
+      <div class="stat-card">
+        <span>Paid Revenue</span>
+        <strong id="statRevenue">₹0</strong>
+      </div>
+    </section>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+      <div class="categories" style="margin-bottom:0; padding-bottom:0;">
+        <button class="chip active" data-view="active">Active Queue</button>
+        <button class="chip" data-view="history">Served &amp; Cancelled</button>
+      </div>
+      <button id="refreshBtn" class="btn btn-outline">↻ Refresh</button>
+    </div>
+
+    <section id="kitchenGrid" class="kitchen-grid"></section>
+  </main>
+
+  <script src="/kitchen.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.js" },
+    { "source": "/kitchen", "destination": "/kitchen.html" },
+    { "source": "/admin", "destination": "/admin.html" }
+  ]
+}

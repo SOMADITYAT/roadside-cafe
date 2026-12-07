@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Table QRs &amp; Menu Admin — Tapri &amp; Brew Cafe</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">QR</div>
+        <div>
+          <h1>Table QR Codes &amp; Cafe Manager</h1>
+          <p>Print table QRs for phones, configure UPI ID &amp; toggle menu stock</p>
+        </div>
+      </div>
+
+      <div class="nav-pills">
+        <a class="nav-pill" href="/">Order Page</a>
+        <a class="nav-pill" href="/kitchen">Cook / Kitchen</a>
+        <a class="nav-pill active" href="/admin">Table QRs</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container-wide">
+    <section class="card no-print" style="margin-bottom:18px;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px;">
+        <div>
+          <h3 style="margin:0 0 8px;">1. Phone Scan Base URL</h3>
+          <p style="margin:0 0 8px; font-size:13px; color:var(--muted);">
+            Use your Wi-Fi LAN IP (so customer phones on the same Wi-Fi can scan) or your live domain.
+          </p>
+          <div style="display:flex; gap:8px;">
+            <input id="baseUrlInput" class="input" type="url" placeholder="http://192.168.1.10:3000" />
+            <button id="applyBaseUrlBtn" class="btn btn-dark">Update QRs</button>
+          </div>
+          <div id="lanHints" style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;"></div>
+        </div>
+
+        <div>
+          <h3 style="margin:0 0 8px;">2. Cafe &amp; Online UPI Settings</h3>
+          <div style="display:grid; gap:8px;">
+            <input id="cafeNameInput" class="input" type="text" placeholder="Cafe Name" />
+            <input id="upiIdInput" class="input" type="text" placeholder="Merchant UPI ID (e.g. mycafe@okicici)" />
+            <button id="saveCafeBtn" class="btn btn-primary">Save Cafe &amp; UPI Settings</button>
+          </div>
+          <div id="cafeSavedMsg" style="font-size:12px; color:var(--green); margin-top:6px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <section style="margin-bottom:24px;">
+      <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+        <h2 style="margin:0;">Table QR Tent Cards</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input id="newTableArea" class="input" style="width:170px;" type="text" placeholder="Area (e.g. Patio)" />
+          <button id="addTableBtn" class="btn btn-outline">+ Add Table</button>
+          <button id="printQrBtn" class="btn btn-dark">🖨 Print All QR Cards</button>
+        </div>
+      </div>
+
+      <div id="qrGrid" class="qr-grid"></div>
+    </section>
+
+    <section class="card no-print">
+      <h2 style="margin:0 0 12px;">Menu Availability (Live Sync)</h2>
+      <div id="adminMenuList" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px;"></div>
+    </section>
+  </main>
+
+  <script src="/admin.js"></script>
+</body>
+</html>

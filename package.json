@@ -1,0 +1,14 @@
+{
+  "name": "roadside-cafe",
+  "version": "1.0.0",
+  "description": "Table QR ordering, real-time kitchen display, live order tracking, and Cash/Online payment for a roadside cafe.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4"
+  }
+}

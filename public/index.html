@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tapri &amp; Brew Cafe — Scan, Order &amp; Track</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">TB</div>
+        <div>
+          <h1 id="cafeName">Tapri &amp; Brew Cafe</h1>
+          <p id="cafeTagline">Freshly brewed chai, hot snacks &amp; quick bites</p>
+        </div>
+      </div>
+
+      <div class="nav-pills">
+        <span class="table-pill" id="tableBadge">Table 1</span>
+        <a class="nav-pill active" href="/">Order</a>
+        <a class="nav-pill" href="/kitchen">Cook / Kitchen</a>
+        <a class="nav-pill" href="/admin">Table QRs</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero-banner">
+      <div>
+        <h2>Scan. Order. Enjoy Hot!</h2>
+        <p>Your order goes straight to our cook with live status updates right here.</p>
+      </div>
+      <div class="table-select-wrap">
+        <label for="tableSelect">Table:</label>
+        <select id="tableSelect"></select>
+      </div>
+    </section>
+
+    <!-- Live Order Status Tracker (auto-populated & live via SSE) -->
+    <section id="trackerSection" class="hidden"></section>
+
+    <!-- Search & Categories -->
+    <section>
+      <div class="search-row">
+        <input
+          id="searchInput"
+          class="input"
+          type="search"
+          placeholder="Search chai, maggi, vada pav, coffee..."
+          aria-label="Search menu"
+        />
+      </div>
+      <div id="categoryTabs" class="categories"></div>
+      <div id="menuGrid" class="menu-grid"></div>
+    </section>
+  </main>
+
+  <!-- Sticky Bottom Cart Bar -->
+  <div id="cartBar" class="cart-bar hidden">
+    <div>
+      <strong id="cartSummaryText">0 items • ₹0</strong>
+      <div style="font-size: 12px; color: #e2d4c7;" id="cartTableText">For Table 1</div>
+    </div>
+    <button id="openCheckoutBtn" class="btn btn-primary">Review &amp; Pay →</button>
+  </div>
+
+  <!-- Checkout & Payment Modal -->
+  <div id="checkoutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalTitle">Review Order — Table 1</h3>
+        <button id="closeModalBtn" class="close-btn" aria-label="Close">✕</button>
+      </div>
+
+      <!-- Step 1: Review Cart + Choose Payment -->
+      <div id="checkoutStep">
+        <div id="cartItemsList"></div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin:14px 0; font-size:17px;">
+          <strong>Total Payable</strong>
+          <strong id="checkoutTotal">₹0</strong>
+        </div>
+
+        <div style="display:grid; gap:10px; margin-bottom:12px;">
+          <input id="customerName" class="input" type="text" placeholder="Your Name (optional, e.g. Rahul)" />
+          <input id="orderNotes" class="input" type="text" placeholder="Cooking note (optional, e.g. Less sugar, extra spicy)" />
+        </div>
+
+        <div style="font-weight:700; font-size:14px; margin-bottom:6px;">Choose Payment Mode</div>
+        <div class="payment-options">
+          <button type="button" class="pay-option selected" data-method="online">
+            <strong>Online / UPI Pay</strong>
+            <small>Must complete payment before sending to cook</small>
+          </button>
+          <button type="button" class="pay-option" data-method="cash">
+            <strong>Cash at Counter</strong>
+            <small>Book order now &amp; pay cash when served</small>
+          </button>
+        </div>
+
+        <div id="checkoutError" class="note-box hidden" style="background:var(--red-soft); color:var(--red); margin-bottom:10px;"></div>
+
+        <button id="placeOrderBtn" class="btn btn-primary" style="width:100%; padding:12px;">
+          Proceed to Online Payment
+        </button>
+      </div>
+
+      <!-- Step 2: Online Payment Completion -->
+      <div id="onlinePayStep" class="hidden">
+        <div class="upi-box">
+          <div style="font-weight:800; font-size:18px; margin-bottom:4px;">Complete Online Payment</div>
+          <p style="margin:0 0 12px; font-size:13px; color:var(--muted);">
+            Scan with GPay / PhonePe / Paytm or tap the UPI button below. Your order goes to the cook as soon as payment finishes.
+          </p>
+          <img id="upiQrImg" src="" alt="UPI Payment QR Code" />
+          <div style="margin:10px 0 4px; font-size:20px; font-weight:800;" id="upiAmountText">₹0</div>
+          <div style="font-size:12px; color:var(--muted);" id="upiPayeeText">UPI ID: tapribrew@upi</div>
+          <div style="font-size:11px; color:var(--muted); margin-top:4px;" id="upiIntentRef"></div>
+
+          <div style="display:grid; gap:8px; margin-top:14px;">
+            <a id="upiDeepLink" href="#" class="btn btn-outline" style="text-decoration:none;">
+              Open UPI App on Phone
+            </a>
+            <button id="confirmOnlinePayBtn" class="btn btn-success" style="padding:12px;">
+              ✓ Complete Payment &amp; Send Order to Cook
+            </button>
+            <button id="backToCartBtn" class="btn btn-outline">
+              ← Change Payment Method
+            </button>
+          </div>
+        </div>
+        <div id="onlinePayError" class="note-box hidden" style="background:var(--red-soft); color:var(--red); margin-top:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
