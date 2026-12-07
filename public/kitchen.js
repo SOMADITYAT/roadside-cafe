@@ -175,7 +175,10 @@ function renderKitchen() {
           </div>
 
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; border-top:1px dashed var(--border); padding-top:10px;">
-            <strong>Total: ₹${order.totalAmount}</strong>
+            <div>
+              <strong>Total: ₹${order.totalAmount}</strong>
+              ${order.voucherCode ? `<div style="font-size:11px; color:var(--green); font-weight:700;">🎟️ ${escapeHtml(order.voucherCode)} (-₹${order.discountAmount})</div>` : ''}
+            </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               ${cashAction}
               ${cancelAction}

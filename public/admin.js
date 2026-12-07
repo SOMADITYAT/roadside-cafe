@@ -43,31 +43,42 @@ async function renderQrCards() {
 
   aEl.qrGrid.innerHTML = cards
     .map(
-      ({ table, targetUrl, dataUrl }) => `
-      <article class="qr-card">
-        <div style="font-size:12px; font-weight:700; color:var(--accent); text-transform:uppercase;">
-          ${escapeHtml(adminState.cafe?.name || 'Roadside Cafe')}
+      ({ table, targetUrl, dataUrl }) => {
+        const tableNumPadded = String(table.id).padStart(2, '0');
+        return `
+      <article class="luxury-tent-card">
+        <div style="font-size:11px; letter-spacing:0.12em; font-weight:800; color:rgba(246,213,159,0.85); text-transform:uppercase;">
+          ☕ ${escapeHtml(adminState.cafe?.name || 'Roadside Cafe')}
         </div>
-        <h3 style="margin:4px 0 2px;">${escapeHtml(table.label)}</h3>
-        <div style="font-size:12px; color:var(--muted);">${escapeHtml(table.area || '')}</div>
-        <img src="${escapeHtml(dataUrl)}" alt="QR for ${escapeHtml(table.label)}" />
-        <div style="font-size:12px; font-weight:700; margin-bottom:6px;">Scan with Phone Camera to Order</div>
-        <div class="no-print" style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:8px;">
-          <a class="btn btn-outline" style="text-decoration:none; padding:6px 10px; font-size:12px;" href="/?table=${encodeURIComponent(table.id)}">
-            Open Link
+        <div class="tent-table-num">TABLE ${escapeHtml(tableNumPadded)}</div>
+        <div style="font-size:12px; color:rgba(255,245,234,0.72);">${escapeHtml(table.area || 'Main Seating')}</div>
+        <div class="tent-qr-frame">
+          <img src="${escapeHtml(dataUrl)}" alt="QR for ${escapeHtml(table.label)}" />
+        </div>
+        <div style="font-size:12px; font-weight:800; color:#f6d59f;">SCAN TO ORDER AT YOUR TABLE</div>
+        <div class="tent-steps">
+          <span>1. Scan QR</span>
+          <span>2. Use Voucher</span>
+          <span>3. UPI / Cash</span>
+          <span>4. Track Live</span>
+        </div>
+        <div class="no-print" style="display:flex; justify-content:center; gap:6px; flex-wrap:wrap; margin-top:14px;">
+          <a class="btn btn-gold" style="text-decoration:none; padding:6px 10px; font-size:11px;" href="/?table=${encodeURIComponent(table.id)}">
+            Test Order Link
           </a>
-          <a class="btn btn-outline" style="text-decoration:none; padding:6px 10px; font-size:12px;" href="${escapeHtml(dataUrl)}" download="table-${escapeHtml(table.id)}-qr.png">
+          <a class="btn btn-outline" style="text-decoration:none; padding:6px 10px; font-size:11px; background:rgba(255,255,255,0.1); color:#fff; border-color:rgba(255,255,255,0.22);" href="${escapeHtml(dataUrl)}" download="table-${escapeHtml(table.id)}-qr.png">
             Download PNG
           </a>
-          <button class="btn btn-danger remove-table-btn" data-id="${escapeHtml(table.id)}" style="padding:6px 10px; font-size:12px;">
+          <button class="btn btn-danger remove-table-btn" data-id="${escapeHtml(table.id)}" style="padding:6px 10px; font-size:11px;">
             Remove
           </button>
         </div>
-        <div class="no-print" style="font-size:11px; color:var(--muted); margin-top:6px; word-break:break-all;">
+        <div class="no-print" style="font-size:10px; color:rgba(255,245,234,0.55); margin-top:8px; word-break:break-all;">
           ${escapeHtml(targetUrl)}
         </div>
       </article>
-    `
+    `;
+      }
     )
     .join('');
 

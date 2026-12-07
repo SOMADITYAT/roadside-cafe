@@ -4,3 +4,5 @@ data/db.json.tmp
 .vercel/
 .env
 .env.local
+
+.vercel

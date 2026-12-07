@@ -90,7 +90,48 @@ function buildOrderLines(rawItems, menu) {
   const extraMinutes = Math.min(10, Math.max(0, items.length - 1) * 2);
   const estimatedMinutes = maxPrepMinutes + extraMinutes;
 
-  return { items, totalAmount, estimatedMinutes };
+  return { items, subtotalAmount: totalAmount, totalAmount, estimatedMinutes };
+}
+
+function applyVoucher(voucherCode, subtotal, vouchers = []) {
+  const clean = typeof voucherCode === 'string' ? voucherCode.trim().toUpperCase() : '';
+  if (!clean) {
+    return { voucher: null, discountAmount: 0, finalAmount: subtotal };
+  }
+  const voucher = vouchers.find((v) => v.active && v.code.toUpperCase() === clean);
+  if (!voucher) {
+    return { error: `Voucher "${clean}" is invalid or expired.` };
+  }
+  if (subtotal < (voucher.minOrder || 0)) {
+    return { error: `Add ₹${voucher.minOrder - subtotal} more to apply ${voucher.code} (min ₹${voucher.minOrder}).` };
+  }
+  let discount = 0;
+  if (voucher.type === 'percent') {
+    discount = Math.round((subtotal * voucher.value) / 100);
+    if (voucher.maxDiscount) discount = Math.min(discount, voucher.maxDiscount);
+  } else {
+    discount = voucher.value;
+  }
+  discount = Math.max(0, Math.min(subtotal, discount));
+  return {
+    voucher,
+    discountAmount: discount,
+    finalAmount: subtotal - discount
+  };
+}
+
+function getTableStates(tables = [], orders = []) {
+  const activeStatuses = ['pending', 'preparing', 'ready'];
+  const map = {};
+  for (const t of tables) {
+    map[String(t.id)] = { status: 'available', orderNumber: null };
+  }
+  for (const o of orders) {
+    if (!activeStatuses.includes(o.status)) continue;
+    const key = String(o.tableNumber);
+    map[key] = { status: o.status, orderNumber: o.orderNumber };
+  }
+  return map;
 }
 
 const STATUS_MESSAGES = {
@@ -145,7 +186,7 @@ app.get('/api/network-info', (req, res) => {
   });
 });
 
-// Menu, tables, cafe settings
+// Menu, tables, vouchers, cafe settings
 app.get('/api/menu', async (_req, res, next) => {
   try {
     const db = await readDb();
@@ -153,8 +194,34 @@ app.get('/api/menu', async (_req, res, next) => {
     res.json({
       cafe: db.cafe,
       tables: db.tables,
+      tableStates: getTableStates(db.tables, db.orders),
+      vouchers: (db.vouchers || []).filter((v) => v.active),
       categories,
       menu: db.menu
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/vouchers/validate', async (req, res, next) => {
+  try {
+    const db = await readDb();
+    const { code, items } = req.body || {};
+    const built = buildOrderLines(items, db.menu);
+    if (built.error) {
+      return res.status(400).json({ error: built.error });
+    }
+    const result = applyVoucher(code, built.subtotalAmount, db.vouchers);
+    if (result.error) {
+      return res.status(400).json({ error: result.error });
+    }
+    res.json({
+      valid: true,
+      voucher: result.voucher,
+      subtotalAmount: built.subtotalAmount,
+      discountAmount: result.discountAmount,
+      finalAmount: result.finalAmount
     });
   } catch (err) {
     next(err);
@@ -265,12 +332,18 @@ app.get('/api/qr', async (req, res) => {
 app.post('/api/payments/create-intent', async (req, res) => {
   try {
     const db = await readDb();
-    const { items, tableNumber } = req.body || {};
+    const { items, tableNumber, voucherCode } = req.body || {};
     const built = buildOrderLines(items, db.menu);
     if (built.error) {
       return res.status(400).json({ error: built.error });
     }
 
+    const voucherApplied = applyVoucher(voucherCode, built.subtotalAmount, db.vouchers);
+    if (voucherApplied.error) {
+      return res.status(400).json({ error: voucherApplied.error });
+    }
+
+    const payableAmount = voucherApplied.finalAmount;
     const intentId = `PAY-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const upiId = db.cafe.upiId || 'tapribrew@upi';
     const payeeName = db.cafe.upiPayeeName || db.cafe.name || 'Roadside Cafe';
@@ -279,7 +352,7 @@ app.post('/api/payments/create-intent', async (req, res) => {
     const upiUri =
       `upi://pay?pa=${encodeURIComponent(upiId)}` +
       `&pn=${encodeURIComponent(payeeName)}` +
-      `&am=${built.totalAmount.toFixed(2)}` +
+      `&am=${payableAmount.toFixed(2)}` +
       `&cu=INR` +
       `&tn=${encodeURIComponent(note)}`;
 
@@ -291,7 +364,10 @@ app.post('/api/payments/create-intent', async (req, res) => {
 
     const intent = {
       intentId,
-      amount: built.totalAmount,
+      amount: payableAmount,
+      subtotalAmount: built.subtotalAmount,
+      discountAmount: voucherApplied.discountAmount,
+      voucherCode: voucherApplied.voucher ? voucherApplied.voucher.code : null,
       tableNumber: String(tableNumber || 'Counter'),
       status: 'pending',
       upiUri,
@@ -306,6 +382,9 @@ app.post('/api/payments/create-intent', async (req, res) => {
     res.status(201).json({
       intentId,
       amount: intent.amount,
+      subtotalAmount: intent.subtotalAmount,
+      discountAmount: intent.discountAmount,
+      voucherCode: intent.voucherCode,
       upiId,
       payeeName,
       upiUri,
@@ -377,7 +456,16 @@ app.get('/api/orders/:id', async (req, res, next) => {
 app.post('/api/orders', async (req, res, next) => {
   try {
     const db = await readDb();
-    const { tableNumber, customerName, customerPhone, notes, items, paymentMethod, paymentIntentId } = req.body || {};
+    const {
+      tableNumber,
+      customerName,
+      customerPhone,
+      notes,
+      items,
+      paymentMethod,
+      paymentIntentId,
+      voucherCode
+    } = req.body || {};
 
     const tableStr = String(tableNumber || '').trim();
     if (!tableStr) {
@@ -391,6 +479,13 @@ app.post('/api/orders', async (req, res, next) => {
     if (built.error) {
       return res.status(400).json({ error: built.error });
     }
+
+    const voucherApplied = applyVoucher(voucherCode, built.subtotalAmount, db.vouchers);
+    if (voucherApplied.error) {
+      return res.status(400).json({ error: voucherApplied.error });
+    }
+
+    const finalAmount = voucherApplied.finalAmount;
 
     let paymentStatus = 'cash_due';
     let paymentDetails = {
@@ -408,7 +503,7 @@ app.post('/api/orders', async (req, res, next) => {
           error: 'Online payment must be completed before sending the order to the kitchen.'
         });
       }
-      if (intent.amount !== built.totalAmount) {
+      if (intent.amount !== finalAmount) {
         return res.status(400).json({
           error: 'Cart total changed after payment was created. Please retry payment.'
         });
@@ -439,7 +534,10 @@ app.post('/api/orders', async (req, res, next) => {
       customerPhone: typeof customerPhone === 'string' ? customerPhone.trim().slice(0, 20) : '',
       notes: typeof notes === 'string' ? notes.trim().slice(0, 200) : '',
       items: built.items,
-      totalAmount: built.totalAmount,
+      subtotalAmount: built.subtotalAmount,
+      discountAmount: voucherApplied.discountAmount,
+      voucherCode: voucherApplied.voucher ? voucherApplied.voucher.code : null,
+      totalAmount: finalAmount,
       estimatedMinutes: built.estimatedMinutes,
       paymentMethod,
       paymentStatus,

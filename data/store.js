@@ -161,6 +161,41 @@ const DEFAULT_DATA = {
       description: 'Gooey walnut chocolate brownie served warm with vanilla ice cream.'
     }
   ],
+  vouchers: [
+    {
+      code: 'WELCOME15',
+      title: 'First Scan Treat',
+      description: 'Flat ₹15 OFF on orders ₹50 or above',
+      type: 'flat',
+      value: 15,
+      minOrder: 50,
+      maxDiscount: 15,
+      active: true,
+      badge: 'POPULAR'
+    },
+    {
+      code: 'CHAI20',
+      title: 'Chai & Snacks Special',
+      description: '20% OFF (up to ₹40) on orders ₹80+',
+      type: 'percent',
+      value: 20,
+      minOrder: 80,
+      maxDiscount: 40,
+      active: true,
+      badge: '20% OFF'
+    },
+    {
+      code: 'TAPRI50',
+      title: 'Cafe Feast Saver',
+      description: 'Flat ₹50 OFF on orders ₹199 or above',
+      type: 'flat',
+      value: 50,
+      minOrder: 199,
+      maxDiscount: 50,
+      active: true,
+      badge: 'BEST VALUE'
+    }
+  ],
   orders: [],
   paymentIntents: {}
 };
@@ -171,6 +206,7 @@ function normalizeDb(parsed) {
   if (!data.orders) data.orders = [];
   if (!data.tables) data.tables = DEFAULT_DATA.tables;
   if (!data.menu) data.menu = DEFAULT_DATA.menu;
+  if (!data.vouchers) data.vouchers = DEFAULT_DATA.vouchers;
   if (!data.cafe) data.cafe = DEFAULT_DATA.cafe;
   if (!data.nextOrderNumber) data.nextOrderNumber = 101;
   return data;
