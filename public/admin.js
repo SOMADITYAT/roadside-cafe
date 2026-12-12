@@ -17,7 +17,17 @@ const aEl = {
   addTableBtn: document.getElementById('addTableBtn'),
   printQrBtn: document.getElementById('printQrBtn'),
   qrGrid: document.getElementById('qrGrid'),
-  adminMenuList: document.getElementById('adminMenuList')
+  adminMenuList: document.getElementById('adminMenuList'),
+  adminUserBadge: document.getElementById('adminUserBadge'),
+  superAdminNavLink: document.getElementById('superAdminNavLink'),
+  adminLogoutBtn: document.getElementById('adminLogoutBtn'),
+  addMenuForm: document.getElementById('addMenuForm'),
+  newItemName: document.getElementById('newItemName'),
+  newItemCategory: document.getElementById('newItemCategory'),
+  newItemPrice: document.getElementById('newItemPrice'),
+  newItemPrep: document.getElementById('newItemPrep'),
+  newItemDesc: document.getElementById('newItemDesc'),
+  menuAddMsg: document.getElementById('menuAddMsg')
 };
 
 function escapeHtml(str) {
@@ -104,14 +114,24 @@ function renderAdminMenu() {
           <strong>${escapeHtml(item.name)}</strong>
           <div style="font-size:12px; color:var(--muted);">₹${item.price} • ${escapeHtml(item.category)}</div>
         </div>
-        <button
-          class="btn ${item.available ? 'btn-success' : 'btn-outline'} toggle-stock-btn"
-          data-id="${escapeHtml(item.id)}"
-          data-available="${item.available ? 'true' : 'false'}"
-          style="padding:7px 11px; font-size:12px;"
-        >
-          ${item.available ? 'In Stock' : 'Sold Out'}
-        </button>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button
+            class="btn ${item.available ? 'btn-success' : 'btn-outline'} toggle-stock-btn"
+            data-id="${escapeHtml(item.id)}"
+            data-available="${item.available ? 'true' : 'false'}"
+            style="padding:7px 11px; font-size:12px;"
+          >
+            ${item.available ? 'In Stock' : 'Sold Out'}
+          </button>
+          <button
+            class="btn btn-danger delete-menu-btn"
+            data-id="${escapeHtml(item.id)}"
+            title="Delete item"
+            style="padding:7px 9px; font-size:12px;"
+          >
+            ✕
+          </button>
+        </div>
       </div>
     `
     )
@@ -126,6 +146,10 @@ function renderAdminMenu() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ available: !currentlyAvailable })
       });
+      if (res.status === 401) {
+        window.location.href = '/login?next=/admin';
+        return;
+      }
       if (res.ok) {
         const { item } = await res.json();
         const idx = adminState.menu.findIndex((m) => m.id === item.id);
@@ -134,10 +158,37 @@ function renderAdminMenu() {
       }
     });
   });
+
+  aEl.adminMenuList.querySelectorAll('.delete-menu-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!confirm('Remove this menu item?')) return;
+      const id = btn.dataset.id;
+      const res = await fetch(`/api/menu/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (res.ok) {
+        adminState.menu = adminState.menu.filter((m) => m.id !== id);
+        renderAdminMenu();
+      }
+    });
+  });
 }
 
 async function loadData() {
-  const [menuRes, netRes] = await Promise.all([fetch('/api/menu'), fetch('/api/network-info')]);
+  const [meRes, menuRes, netRes] = await Promise.all([
+    fetch('/api/auth/me'),
+    fetch('/api/menu'),
+    fetch('/api/network-info')
+  ]);
+  if (netRes.status === 401) {
+    window.location.href = '/login?next=/admin';
+    return;
+  }
+  const meData = await meRes.json();
+  if (meData.user) {
+    aEl.adminUserBadge.textContent = `${meData.user.name} (${meData.user.role === 'super_admin' ? 'Super Admin' : 'Admin'})`;
+    if (meData.user.role === 'super_admin') {
+      aEl.superAdminNavLink.classList.remove('hidden');
+    }
+  }
   const menuData = await menuRes.json();
   const netData = await netRes.json();
 
@@ -215,6 +266,40 @@ function init() {
   });
 
   aEl.printQrBtn.addEventListener('click', () => window.print());
+
+  aEl.adminLogoutBtn.addEventListener('click', async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    window.location.href = '/login';
+  });
+
+  aEl.addMenuForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    aEl.menuAddMsg.textContent = '';
+    const res = await fetch('/api/menu', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: aEl.newItemName.value.trim(),
+        category: aEl.newItemCategory.value.trim(),
+        price: Number(aEl.newItemPrice.value),
+        prepMinutes: Number(aEl.newItemPrep.value) || 5,
+        description: aEl.newItemDesc.value.trim()
+      })
+    });
+    const out = await res.json();
+    if (!res.ok) {
+      aEl.menuAddMsg.style.color = 'var(--red)';
+      aEl.menuAddMsg.textContent = out.error || 'Could not add menu item.';
+      return;
+    }
+    adminState.menu.push(out.item);
+    aEl.addMenuForm.reset();
+    aEl.newItemCategory.value = 'Quick Bites';
+    aEl.newItemPrep.value = '6';
+    aEl.menuAddMsg.style.color = 'var(--green)';
+    aEl.menuAddMsg.textContent = `✓ Added ${out.item.name} to live menu!`;
+    renderAdminMenu();
+  });
 
   loadData();
 }

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Super Admin Console — Tapri &amp; Brew</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">SA</div>
+        <div>
+          <h1>Super Admin Console</h1>
+          <p id="superUserMeta">Loading account...</p>
+        </div>
+      </div>
+
+      <div class="nav-pills">
+        <a class="nav-pill" href="/">Order Page</a>
+        <a class="nav-pill" href="/kitchen">Cook / Kitchen</a>
+        <a class="nav-pill" href="/admin">Admin &amp; QRs</a>
+        <a class="nav-pill active" href="/superadmin">Super Admin</a>
+        <button id="logoutBtn" class="nav-pill" type="button" style="color:var(--red);">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container-wide">
+    <div id="dbStatusBanner" class="card" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+      <div>
+        <strong style="font-size:14px;">Database Status: <span id="dbModeLabel">Checking...</span></strong>
+        <div id="dbModeSub" style="font-size:12px; color:var(--muted); margin-top:2px;"></div>
+      </div>
+      <button id="refreshSuperBtn" class="btn btn-outline" type="button">↻ Refresh Overview</button>
+    </div>
+
+    <section class="stats-grid">
+      <div class="stat-card"><span>Paid Revenue</span><strong id="saRevenue">₹0</strong></div>
+      <div class="stat-card"><span>Total Orders</span><strong id="saOrders">0</strong></div>
+      <div class="stat-card"><span>Active Queue</span><strong id="saActiveOrders">0</strong></div>
+      <div class="stat-card"><span>Menu Items</span><strong id="saMenuCount">0</strong></div>
+      <div class="stat-card"><span>Admin Accounts</span><strong id="saUserCount">0</strong></div>
+    </section>
+
+    <div class="super-grid">
+      <!-- Create Admin / Super Admin Account -->
+      <section class="card">
+        <h2 style="margin:0 0 10px; font-size:18px;">Create Admin / Super Admin</h2>
+        <form id="createUserForm" style="display:grid; gap:10px;">
+          <input id="newUserName" class="input" type="text" placeholder="Full Name (e.g. Rahul Sharma)" required />
+          <input id="newUserEmail" class="input" type="email" placeholder="Email (e.g. manager@cafe.in)" required />
+          <input id="newUserPassword" class="input" type="password" placeholder="Password (min 6 chars)" minlength="6" required />
+          <select id="newUserRole" class="input">
+            <option value="admin">Cafe Admin (Menu, Tables, QRs, Kitchen)</option>
+            <option value="super_admin">Super Admin (Full Control + Users)</option>
+          </select>
+          <button class="btn btn-primary" type="submit">+ Create Account</button>
+        </form>
+        <div id="userFormMsg" style="font-size:12px; margin-top:8px;"></div>
+      </section>
+
+      <!-- Change Own Password -->
+      <section class="card">
+        <h2 style="margin:0 0 10px; font-size:18px;">Change Your Password</h2>
+        <form id="changePassForm" style="display:grid; gap:10px;">
+          <input id="curPassInput" class="input" type="password" placeholder="Current Password" required />
+          <input id="newPassInput" class="input" type="password" placeholder="New Password (min 6 chars)" minlength="6" required />
+          <button class="btn btn-dark" type="submit">Update Password</button>
+        </form>
+        <div id="passFormMsg" style="font-size:12px; margin-top:8px;"></div>
+      </section>
+    </div>
+
+    <!-- Users List -->
+    <section class="card" style="margin-top:18px;">
+      <h2 style="margin:0 0 12px; font-size:18px;">Admin &amp; Super Admin Accounts</h2>
+      <div id="usersList" style="display:grid; gap:10px;"></div>
+    </section>
+
+    <!-- Vouchers Manager -->
+    <section class="card" style="margin-top:18px;">
+      <h2 style="margin:0 0 12px; font-size:18px;">Cafe Vouchers &amp; Discounts</h2>
+      <form id="addVoucherForm" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:14px;">
+        <input id="vCode" class="input" type="text" placeholder="Code (e.g. NOIDA25)" required style="text-transform:uppercase;" />
+        <input id="vTitle" class="input" type="text" placeholder="Title" required />
+        <select id="vType" class="input">
+          <option value="flat">Flat ₹ Off</option>
+          <option value="percent">Percent % Off</option>
+        </select>
+        <input id="vValue" class="input" type="number" min="1" placeholder="Value (e.g. 25)" required />
+        <input id="vMinOrder" class="input" type="number" min="0" placeholder="Min Order ₹" value="50" />
+        <button class="btn btn-gold" type="submit">+ Add Voucher</button>
+      </form>
+      <div id="voucherFormMsg" style="font-size:12px; margin-bottom:10px;"></div>
+      <div id="vouchersList" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:10px;"></div>
+    </section>
+
+    <!-- Recent Orders Audit -->
+    <section class="card" style="margin-top:18px;">
+      <h2 style="margin:0 0 12px; font-size:18px;">Recent Orders Audit</h2>
+      <div id="recentOrdersList" style="display:grid; gap:8px;"></div>
+    </section>
+  </main>
+
+  <script src="/superadmin.js"></script>
+</body>
+</html>

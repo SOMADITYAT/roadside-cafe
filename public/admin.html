@@ -18,9 +18,12 @@
       </div>
 
       <div class="nav-pills">
+        <span id="adminUserBadge" class="table-pill">Admin</span>
         <a class="nav-pill" href="/">Order Page</a>
         <a class="nav-pill" href="/kitchen">Cook / Kitchen</a>
         <a class="nav-pill active" href="/admin">Table QRs</a>
+        <a id="superAdminNavLink" class="nav-pill hidden" href="/superadmin">Super Admin</a>
+        <button id="adminLogoutBtn" class="nav-pill" type="button" style="color:var(--red);">Logout</button>
       </div>
     </div>
   </header>
@@ -66,7 +69,18 @@
     </section>
 
     <section class="card no-print">
-      <h2 style="margin:0 0 12px;">Menu Availability (Live Sync)</h2>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+        <h2 style="margin:0;">Menu Availability &amp; Items (Live Sync)</h2>
+      </div>
+      <form id="addMenuForm" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:14px; padding:12px; background:var(--surface-soft); border-radius:14px; border:1px solid var(--border);">
+        <input id="newItemName" class="input" type="text" placeholder="Item name (e.g. Paneer Tikka)" required />
+        <input id="newItemCategory" class="input" type="text" placeholder="Category (e.g. Quick Bites)" value="Quick Bites" required />
+        <input id="newItemPrice" class="input" type="number" min="1" placeholder="Price ₹" required />
+        <input id="newItemPrep" class="input" type="number" min="1" max="60" placeholder="Prep mins" value="6" />
+        <input id="newItemDesc" class="input" type="text" placeholder="Short description" />
+        <button class="btn btn-primary" type="submit">+ Add Menu Item</button>
+      </form>
+      <div id="menuAddMsg" style="font-size:12px; margin-bottom:10px;"></div>
       <div id="adminMenuList" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px;"></div>
     </section>
   </main>

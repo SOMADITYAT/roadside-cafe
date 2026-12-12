@@ -233,12 +233,19 @@ function updateTableDisplay() {
   const label = getTableLabel();
   el.tableBadge.textContent = label;
   el.modalTitle.textContent = `Review Order — ${label}`;
+  const heroLabel = document.getElementById('desktopHeroTableLabel');
+  if (heroLabel) heroLabel.textContent = `${label} Selected`;
+  const sideTableSub = document.getElementById('desktopCartTableSub');
+  if (sideTableSub) sideTableSub.textContent = `${label} • Ready to order`;
   renderCartBar();
 }
 
 function setActiveTab(tab) {
   state.activeTab = tab;
   document.querySelectorAll('.bottom-nav-btn[data-tab]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tab === tab);
+  });
+  document.querySelectorAll('.desktop-nav-link[data-tab]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.tab === tab);
   });
 
@@ -499,7 +506,82 @@ function renderMenu() {
   });
 }
 
+function renderDesktopCartSidebar() {
+  const container = document.getElementById('desktopCartBody');
+  if (!container) return;
+  const { items, totalQty, subtotalAmount, discountAmount, finalAmount } = getCartDetails();
+
+  if (totalQty === 0) {
+    container.innerHTML = `
+      <div style="text-align:center; padding:18px 8px;">
+        <div style="font-size:32px; margin-bottom:6px;">☕</div>
+        <div style="font-weight:700; font-size:14px; margin-bottom:4px;">Your order bag is empty</div>
+        <p style="margin:0 0 12px; font-size:12px; color:var(--muted);">
+          Add chai, snacks or hot bowls from the menu. Apply vouchers at checkout!
+        </p>
+        <button id="desktopScanQuickBtn" type="button" class="btn btn-outline" style="width:100%; font-size:12px;">
+          📷 Scan Table QR / Switch Table
+        </button>
+      </div>
+    `;
+    document.getElementById('desktopScanQuickBtn')?.addEventListener('click', openScannerModal);
+    return;
+  }
+
+  container.innerHTML = `
+    <div style="display:grid; gap:8px; max-height:280px; overflow-y:auto; margin-bottom:12px;">
+      ${items
+        .map(
+          (item) => `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px dashed var(--border);">
+            <div style="min-width:0;">
+              <div style="font-size:13px; font-weight:700;">${escapeHtml(item.name)}</div>
+              <div style="font-size:11px; color:var(--muted);">₹${item.price} × ${item.qty} = ₹${item.lineTotal}</div>
+            </div>
+            <div class="qty-control">
+              <button type="button" class="side-dec-btn" data-id="${escapeHtml(item.id)}">−</button>
+              <span>${item.qty}</span>
+              <button type="button" class="side-inc-btn" data-id="${escapeHtml(item.id)}">+</button>
+            </div>
+          </div>
+        `
+        )
+        .join('')}
+    </div>
+    <div style="display:grid; gap:4px; font-size:12px; margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; color:var(--muted);">
+        <span>Subtotal (${totalQty} item${totalQty > 1 ? 's' : ''})</span>
+        <span>₹${subtotalAmount}</span>
+      </div>
+      ${
+        discountAmount > 0
+          ? `<div style="display:flex; justify-content:space-between; color:var(--green); font-weight:700;">
+               <span>Voucher (${escapeHtml(state.appliedVoucher.code)})</span>
+               <span>-₹${discountAmount}</span>
+             </div>`
+          : ''
+      }
+      <div style="display:flex; justify-content:space-between; font-size:16px; font-weight:800; padding-top:6px; border-top:1px solid var(--border);">
+        <span>Total</span>
+        <span>₹${finalAmount}</span>
+      </div>
+    </div>
+    <button id="desktopProceedCheckoutBtn" type="button" class="btn btn-primary" style="width:100%; padding:12px; font-size:14px;">
+      Review &amp; Pay ₹${finalAmount} →
+    </button>
+  `;
+
+  container.querySelectorAll('.side-inc-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setCartQty(btn.dataset.id, 1));
+  });
+  container.querySelectorAll('.side-dec-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setCartQty(btn.dataset.id, -1));
+  });
+  document.getElementById('desktopProceedCheckoutBtn')?.addEventListener('click', openCheckout);
+}
+
 function renderCartBar(bump = false) {
+  renderDesktopCartSidebar();
   const { totalQty, finalAmount, discountAmount } = getCartDetails();
   if (totalQty === 0) {
     el.cartBar.classList.add('hidden');
@@ -1032,6 +1114,10 @@ function init() {
   document.querySelectorAll('.bottom-nav-btn[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
   });
+  document.querySelectorAll('.desktop-nav-link[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+  });
+  document.getElementById('desktopTableSwitchBtn')?.addEventListener('click', openScannerModal);
 
   el.viewAllVouchersBtn.addEventListener('click', () => setActiveTab('vouchers'));
   el.openTablePickerBtn.addEventListener('click', openScannerModal);

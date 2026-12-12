@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin &amp; Super Admin Login — Tapri &amp; Brew</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="auth-page-body">
+  <main class="auth-shell">
+    <section class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark">TB</div>
+        <div>
+          <h1>Tapri &amp; Brew Portal</h1>
+          <p>Secure access for Cafe Admin &amp; Super Admin</p>
+        </div>
+      </div>
+
+      <div id="alreadySignedBox" class="hidden auth-signed-box"></div>
+
+      <div id="authNotice" class="note-box hidden" style="margin-bottom:14px;"></div>
+
+      <form id="loginForm" class="auth-form">
+        <label class="field-label">
+          <span>Email Address</span>
+          <input id="emailInput" class="input" type="email" autocomplete="email" placeholder="admin@tapribrew.in" required />
+        </label>
+
+        <label class="field-label">
+          <span>Password</span>
+          <div style="position:relative;">
+            <input id="passwordInput" class="input" type="password" autocomplete="current-password" placeholder="Enter your password" required style="padding-right:64px;" />
+            <button id="togglePassBtn" type="button" class="pass-toggle-btn">Show</button>
+          </div>
+        </label>
+
+        <div id="loginError" class="note-box hidden" style="background:var(--red-soft); color:var(--red);"></div>
+
+        <button id="loginSubmitBtn" type="submit" class="btn btn-primary" style="width:100%; padding:13px; font-size:14px;">
+          Sign In to Dashboard →
+        </button>
+      </form>
+
+      <div class="auth-footer-links">
+        <a href="/">← Back to Cafe Menu</a>
+        <span>Protected by scrypt + HTTP-Only Session</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const nextPath = params.get('next');
+    const errParam = params.get('error');
+
+    const form = document.getElementById('loginForm');
+    const emailInput = document.getElementById('emailInput');
+    const passwordInput = document.getElementById('passwordInput');
+    const togglePassBtn = document.getElementById('togglePassBtn');
+    const loginError = document.getElementById('loginError');
+    const authNotice = document.getElementById('authNotice');
+    const loginSubmitBtn = document.getElementById('loginSubmitBtn');
+    const alreadySignedBox = document.getElementById('alreadySignedBox');
+
+    if (errParam === 'forbidden') {
+      authNotice.textContent = 'Super Admin role is required to access that page. Sign in with a Super Admin account.';
+      authNotice.classList.remove('hidden');
+    }
+
+    togglePassBtn.addEventListener('click', () => {
+      const isPass = passwordInput.type === 'password';
+      passwordInput.type = isPass ? 'text' : 'password';
+      togglePassBtn.textContent = isPass ? 'Hide' : 'Show';
+    });
+
+    async function checkSession() {
+      try {
+        const res = await fetch('/api/auth/me');
+        const data = await res.json();
+        if (data.authenticated && data.user) {
+          const u = data.user;
+          alreadySignedBox.innerHTML = `
+            <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">
+              Signed in as <strong>${u.name}</strong> (${u.role === 'super_admin' ? 'Super Admin' : 'Admin'})
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <a class="btn btn-dark" style="text-decoration:none; padding:8px 12px; font-size:12px;" href="/admin">Open Admin</a>
+              ${u.role === 'super_admin' ? '<a class="btn btn-gold" style="text-decoration:none; padding:8px 12px; font-size:12px;" href="/superadmin">Super Admin</a>' : ''}
+              <a class="btn btn-outline" style="text-decoration:none; padding:8px 12px; font-size:12px;" href="/kitchen">Kitchen</a>
+              <button id="switchLogoutBtn" type="button" class="btn btn-danger" style="padding:8px 12px; font-size:12px;">Sign Out</button>
+            </div>
+          `;
+          alreadySignedBox.classList.remove('hidden');
+          document.getElementById('switchLogoutBtn').addEventListener('click', async () => {
+            await fetch('/api/auth/logout', { method: 'POST' });
+            alreadySignedBox.classList.add('hidden');
+          });
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      loginError.classList.add('hidden');
+      loginSubmitBtn.disabled = true;
+      loginSubmitBtn.textContent = 'Signing in...';
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: emailInput.value.trim(),
+            password: passwordInput.value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'Login failed.');
+        }
+
+        const safeNext = nextPath && nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : null;
+        if (safeNext) {
+          if (safeNext.startsWith('/superadmin') && data.user.role !== 'super_admin') {
+            window.location.href = '/admin';
+            return;
+          }
+          window.location.href = safeNext;
+          return;
+        }
+        window.location.href = data.user.role === 'super_admin' ? '/superadmin' : '/admin';
+      } catch (err) {
+        loginError.textContent = err.message;
+        loginError.classList.remove('hidden');
+      } finally {
+        loginSubmitBtn.disabled = false;
+        loginSubmitBtn.textContent = 'Sign In to Dashboard →';
+      }
+    });
+
+    checkSession();
+  </script>
+</body>
+</html>

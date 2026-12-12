@@ -13,7 +13,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <div class="app-shell">
-    <!-- Mobile App Top Header -->
+    <!-- Responsive Header (Mobile App Header + Desktop Website Navbar) -->
     <header class="app-header">
       <div class="app-header-row">
         <div class="brand">
@@ -24,6 +24,15 @@
           </div>
         </div>
 
+        <nav class="desktop-nav" aria-label="Website Navigation">
+          <button class="desktop-nav-link active" data-tab="menu" type="button">Menu</button>
+          <button class="desktop-nav-link" data-tab="vouchers" type="button">Vouchers</button>
+          <button class="desktop-nav-link" data-tab="orders" type="button">My Orders</button>
+          <a class="desktop-nav-link" href="/kitchen">Kitchen</a>
+          <a class="desktop-nav-link" href="/admin">Admin</a>
+          <a class="desktop-nav-link desktop-nav-super" href="/superadmin">Super Admin</a>
+        </nav>
+
         <button id="openTablePickerBtn" class="table-chip-btn" type="button" title="Change or Scan Table">
           <span class="table-chip-dot"></span>
           <span id="tableBadge">Table 1</span>
@@ -33,48 +42,96 @@
     </header>
 
     <main class="app-content">
-      <!-- Luxury Hero Card -->
+      <!-- Luxury Dual App/Website Hero -->
       <section class="luxury-hero">
-        <div class="hero-kicker">✨ TABLE SERVICE • LIVE KITCHEN SYNC</div>
-        <h2>Sip Hot Chai, Track Live.</h2>
-        <p>Scan your table QR, unlock cafe vouchers, pay via UPI or Cash, and watch your order go from stove to table.</p>
-        <div class="hero-actions">
-          <button id="heroScanBtn" class="hero-btn-scan" type="button">📷 Scan Table QR</button>
-          <a class="hero-btn-ghost" href="/kitchen">👨‍🍳 Cook View</a>
-          <a class="hero-btn-ghost" href="/admin">🪪 Table QRs</a>
+        <div class="hero-main-col">
+          <div class="hero-kicker">✨ TABLE SERVICE • LIVE KITCHEN SYNC</div>
+          <h2>Sip Hot Chai, Track Live.</h2>
+          <p>Scan your table QR, unlock cafe vouchers, pay via UPI or Cash, and watch your order go from stove to table.</p>
+          <div class="hero-actions">
+            <button id="heroScanBtn" class="hero-btn-scan" type="button">📷 Scan Table QR</button>
+            <a class="hero-btn-ghost" href="/kitchen">👨‍🍳 Cook View</a>
+            <a class="hero-btn-ghost" href="/admin">🔐 Admin</a>
+            <a class="hero-btn-ghost" href="/superadmin">🛡️ Super Admin</a>
+          </div>
         </div>
+
+        <aside class="hero-desktop-card" aria-label="Cafe Highlights">
+          <div style="font-size:11px; font-weight:800; letter-spacing:0.08em; color:#f6d59f; text-transform:uppercase;">
+            LIVE TABLE EXPERIENCE
+          </div>
+          <div style="font-size:20px; font-weight:800; margin:6px 0 4px;" id="desktopHeroTableLabel">Table 1 Selected</div>
+          <div style="font-size:12px; color:rgba(255,245,234,0.8); line-height:1.45;">
+            Instant UPI or Cash checkout • Direct to cook display • Real-time order status updates
+          </div>
+          <div class="hero-mini-stats">
+            <div><strong>0%</strong><span>Extra Fee</span></div>
+            <div><strong>~5m</strong><span>Avg Prep</span></div>
+            <div><strong>Live</strong><span>Kitchen Sync</span></div>
+          </div>
+        </aside>
       </section>
 
-      <!-- Live Order Tracker View -->
-      <section id="trackerSection" class="hidden"></section>
+      <div class="website-workspace">
+        <div class="website-main-col">
+          <!-- Live Order Tracker View -->
+          <section id="trackerSection" class="hidden"></section>
 
-      <!-- Vouchers Highlight Strip -->
-      <section id="voucherStripSection">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <strong style="font-size:13px;">🎟️ Cafe Vouchers &amp; Offers</strong>
-          <button id="viewAllVouchersBtn" type="button" style="background:none; border:none; color:var(--accent); font-size:12px; font-weight:800; cursor:pointer;">View All →</button>
+          <!-- Vouchers Highlight Strip -->
+          <section id="voucherStripSection">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <strong style="font-size:14px;">🎟️ Cafe Vouchers &amp; Offers</strong>
+              <button id="viewAllVouchersBtn" type="button" style="background:none; border:none; color:var(--accent); font-size:12px; font-weight:800; cursor:pointer;">View All →</button>
+            </div>
+            <div id="voucherStrip" class="voucher-strip"></div>
+          </section>
+
+          <!-- Menu Section -->
+          <section id="menuSection">
+            <div class="search-box">
+              <input
+                id="searchInput"
+                class="input"
+                type="search"
+                placeholder="Search kulhad chai, maggi, vada pav..."
+                aria-label="Search menu"
+              />
+            </div>
+            <div id="categoryTabs" class="categories"></div>
+            <div id="menuGrid" class="menu-list"></div>
+          </section>
+
+          <!-- Dedicated Vouchers Tab View -->
+          <section id="vouchersView" class="hidden" style="display:grid; gap:12px;"></section>
         </div>
-        <div id="voucherStrip" class="voucher-strip"></div>
-      </section>
 
-      <!-- Menu Section -->
-      <section id="menuSection">
-        <div class="search-box">
-          <input
-            id="searchInput"
-            class="input"
-            type="search"
-            placeholder="Search kulhad chai, maggi, vada pav..."
-            aria-label="Search menu"
-          />
-        </div>
-        <div id="categoryTabs" class="categories"></div>
-        <div id="menuGrid" class="menu-list"></div>
-      </section>
-
-      <!-- Dedicated Vouchers Tab View -->
-      <section id="vouchersView" class="hidden" style="display:grid; gap:12px;"></section>
+        <!-- Desktop Website Persistent Cart Sidebar -->
+        <aside id="desktopCartSidebar" class="desktop-cart-sidebar" aria-label="Order Summary">
+          <div class="card desktop-cart-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <div>
+                <h3 style="margin:0; font-size:16px;">🛍️ Your Order Bag</h3>
+                <div id="desktopCartTableSub" style="font-size:12px; color:var(--muted);">Table 1 • Ready to order</div>
+              </div>
+              <button id="desktopTableSwitchBtn" class="btn btn-outline" type="button" style="padding:5px 10px; font-size:11px;">Change Table</button>
+            </div>
+            <div id="desktopCartBody"></div>
+          </div>
+        </aside>
+      </div>
     </main>
+
+    <footer class="website-footer">
+      <div>
+        <strong>Tapri &amp; Brew Cafe</strong> • Table QR Ordering &amp; Live Kitchen Platform
+      </div>
+      <div class="website-footer-links">
+        <a href="/login">Staff Login</a>
+        <a href="/kitchen">Kitchen Display</a>
+        <a href="/admin">Admin Panel</a>
+        <a href="/superadmin">Super Admin</a>
+      </div>
+    </footer>
 
     <!-- Floating Cart Pill -->
     <div id="cartBar" class="cart-bar hidden">

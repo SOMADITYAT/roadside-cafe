@@ -208,6 +208,10 @@ function renderKitchen() {
 async function loadOrders() {
   const prevIds = new Set(kitchenState.orders.map((o) => o.id));
   const res = await fetch('/api/orders');
+  if (res.status === 401) {
+    window.location.href = '/login?next=/kitchen';
+    return;
+  }
   const data = await res.json();
   const nextOrders = data.orders || [];
   const hasNewOrder = prevIds.size > 0 && nextOrders.some((o) => !prevIds.has(o.id) && o.status === 'pending');
@@ -255,6 +259,24 @@ function init() {
   });
 
   kEl.refreshBtn.addEventListener('click', loadOrders);
+
+  const logoutBtn = document.getElementById('kitchenLogoutBtn');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', async () => {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      window.location.href = '/login';
+    });
+  }
+
+  fetch('/api/auth/me')
+    .then((r) => r.json())
+    .then((me) => {
+      const link = document.getElementById('kitchenSuperLink');
+      if (link && me.user && me.user.role === 'super_admin') {
+        link.classList.remove('hidden');
+      }
+    })
+    .catch(() => {});
 
   loadOrders();
   connectKitchenEvents();
