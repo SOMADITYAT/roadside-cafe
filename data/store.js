@@ -259,8 +259,13 @@ async function getMongoDb() {
   if (!MONGODB_URI) return null;
 
   if (!global.__rcMongoClientPromise) {
+    // Vercel serverless best practices: small per-instance pool + idle pruning
     const client = new MongoClient(MONGODB_URI, {
-      maxPoolSize: 10,
+      maxPoolSize: 5,
+      minPoolSize: 0,
+      maxIdleTimeMS: 15000,
+      connectTimeoutMS: 5000,
+      socketTimeoutMS: 30000,
       serverSelectionTimeoutMS: 8000
     });
     global.__rcMongoClientPromise = client.connect();
