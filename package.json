@@ -1,13 +1,15 @@
 {
-  "name": "roadside-cafe",
-  "version": "1.0.0",
-  "description": "Table QR ordering, real-time kitchen display, live order tracking, and Cash/Online payment for a roadside cafe.",
+  "name": "kettli-cafe-os",
+  "version": "2.0.0",
+  "description": "Kettli — Table QR ordering, real-time kitchen display, UPI/Cash checkout, and Supabase backend.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "qrcode": "^1.5.4"
   }

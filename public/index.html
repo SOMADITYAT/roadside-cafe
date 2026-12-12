@@ -3,68 +3,83 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#1c130d" />
+  <meta name="theme-color" content="#141413" />
   <link rel="manifest" href="/manifest.json" />
-  <title>Tapri &amp; Brew — Table Order App</title>
+  <title>Kettli — Table Ordering</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body class="mobile-app-body">
-  <div id="confettiLayer" class="confetti-layer"></div>
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <div class="app-shell">
-    <!-- Mobile App Top Header -->
+    <!-- Sticky App Bar -->
     <header class="app-header">
       <div class="app-header-row">
         <div class="brand">
-          <div class="brand-mark">TB</div>
+          <div class="brand-mark" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24">
+              <path d="M5 8h11v6a5.5 5.5 0 0 1-5.5 5.5A5.5 5.5 0 0 1 5 14V8Z" />
+              <path d="M16 10h2.5a2.5 2.5 0 0 1 0 5H16" />
+              <path d="M8 4v2M12 4v2" />
+            </svg>
+          </div>
           <div>
-            <h1 id="cafeName">Tapri &amp; Brew Cafe</h1>
-            <p id="cafeTagline">Freshly brewed chai, hot snacks &amp; quick bites</p>
+            <h1 id="cafeName" class="brand-title">Kettli</h1>
+            <p id="cafeTagline" class="brand-sub">Craft Chai &amp; Street Kitchen</p>
           </div>
         </div>
 
-        <button id="openTablePickerBtn" class="table-chip-btn" type="button" title="Change or Scan Table">
-          <span class="table-chip-dot"></span>
-          <span id="tableBadge">Table 1</span>
-          <span style="opacity:0.75;">▾</span>
+        <button id="openTablePickerBtn" class="table-selector-btn" type="button">
+          <span class="table-status-dot"></span>
+          <span id="tableBadge" class="num">Table 01</span>
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
         </button>
       </div>
     </header>
 
     <main class="app-content">
-      <!-- Luxury Hero Card -->
-      <section class="luxury-hero">
-        <div class="hero-kicker">✨ TABLE SERVICE • LIVE KITCHEN SYNC</div>
-        <h2>Sip Hot Chai, Track Live.</h2>
-        <p>Scan your table QR, unlock cafe vouchers, pay via UPI or Cash, and watch your order go from stove to table.</p>
+      <!-- Editorial Hero Card -->
+      <section class="hero-card">
+        <div class="hero-eyebrow">Dine-In Table Service</div>
+        <h2>Freshly brewed, tracked to your table.</h2>
+        <p>Order directly from your table, apply offers, pay via UPI or Cash, and watch live kitchen progress.</p>
         <div class="hero-actions">
-          <button id="heroScanBtn" class="hero-btn-scan" type="button">📷 Scan Table QR</button>
-          <a class="hero-btn-ghost" href="/kitchen">👨‍🍳 Cook View</a>
-          <a class="hero-btn-ghost" href="/admin">🪪 Table QRs</a>
+          <button id="heroScanBtn" class="btn btn-light" type="button">
+            <svg class="icon icon-sm" viewBox="0 0 24 24">
+              <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/>
+              <path d="M8 12h8"/>
+            </svg>
+            Scan Table QR
+          </button>
+          <a class="btn btn-ghost-dark" href="/kitchen">Kitchen</a>
+          <a class="btn btn-ghost-dark" href="/admin">Tables &amp; QR</a>
         </div>
       </section>
 
-      <!-- Live Order Tracker View -->
+      <!-- Live Order Tracker -->
       <section id="trackerSection" class="hidden"></section>
 
-      <!-- Vouchers Highlight Strip -->
+      <!-- Offers Strip -->
       <section id="voucherStripSection">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <strong style="font-size:13px;">🎟️ Cafe Vouchers &amp; Offers</strong>
-          <button id="viewAllVouchersBtn" type="button" style="background:none; border:none; color:var(--accent); font-size:12px; font-weight:800; cursor:pointer;">View All →</button>
+        <div class="section-header">
+          <span class="section-title">Available Vouchers</span>
+          <button id="viewAllVouchersBtn" class="link-btn" type="button">See all</button>
         </div>
         <div id="voucherStrip" class="voucher-strip"></div>
       </section>
 
-      <!-- Menu Section -->
+      <!-- Menu Catalog -->
       <section id="menuSection">
-        <div class="search-box">
+        <div class="input-wrap">
+          <svg class="icon icon-sm input-icon" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7"/>
+            <path d="m20 20-3.5-3.5"/>
+          </svg>
           <input
             id="searchInput"
-            class="input"
+            class="input with-icon"
             type="search"
-            placeholder="Search kulhad chai, maggi, vada pav..."
+            placeholder="Search chai, vada pav, maggi, coffee..."
             aria-label="Search menu"
           />
         </div>
@@ -72,169 +87,187 @@
         <div id="menuGrid" class="menu-list"></div>
       </section>
 
-      <!-- Dedicated Vouchers Tab View -->
+      <!-- Offers Tab View -->
       <section id="vouchersView" class="hidden" style="display:grid; gap:12px;"></section>
     </main>
 
-    <!-- Floating Cart Pill -->
+    <!-- Floating Checkout Bar -->
     <div id="cartBar" class="cart-bar hidden">
       <div>
-        <strong id="cartSummaryText" style="font-size:14px;">0 items • ₹0</strong>
-        <div style="font-size:11px; color:rgba(255,245,234,0.75);" id="cartSubText">Table 1 • Tap to checkout</div>
+        <div id="cartSummaryText" class="num" style="font-size:13.5px; font-weight:700;">0 items · ₹0</div>
+        <div id="cartSubText" style="font-size:11.5px; color:#c8c2b9;">Table 01</div>
       </div>
-      <button id="openCheckoutBtn" class="btn btn-gold" type="button">Checkout →</button>
+      <button id="openCheckoutBtn" class="btn btn-primary" type="button">Review Order</button>
     </div>
 
-    <!-- Mobile Bottom Navigation -->
-    <nav class="bottom-nav" aria-label="App Navigation">
+    <!-- Bottom App Bar -->
+    <nav class="bottom-nav" aria-label="Primary Navigation">
       <button class="bottom-nav-btn active" data-tab="menu" type="button">
-        <span class="nav-icon">☕</span>
+        <svg class="icon" viewBox="0 0 24 24">
+          <path d="M4 6h16M4 12h16M4 18h10"/>
+        </svg>
         <span>Menu</span>
       </button>
       <button class="bottom-nav-btn" data-tab="vouchers" type="button">
-        <span class="nav-icon">🎟️</span>
-        <span>Vouchers</span>
+        <svg class="icon" viewBox="0 0 24 24">
+          <path d="M4 9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V9Z"/>
+          <path d="M10 9v6M14 9v6"/>
+        </svg>
+        <span>Offers</span>
       </button>
       <button class="bottom-nav-btn" id="navScanBtn" type="button">
-        <span class="nav-icon">📷</span>
-        <span>Scan QR</span>
+        <svg class="icon" viewBox="0 0 24 24">
+          <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/>
+          <path d="M7 12h10"/>
+        </svg>
+        <span>Scan</span>
       </button>
       <button class="bottom-nav-btn" data-tab="orders" type="button">
-        <span class="nav-icon">🛵</span>
-        <span>My Order</span>
-        <span id="orderNavBadge" class="nav-count-dot hidden">0</span>
+        <svg class="icon" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M12 7v5l3 2"/>
+        </svg>
+        <span>Orders</span>
+        <span id="orderNavBadge" class="nav-dot-count hidden num">0</span>
       </button>
     </nav>
   </div>
 
-  <!-- Checkout & Payment Bottom Sheet -->
+  <!-- Checkout & Payment Sheet -->
   <div id="checkoutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal">
-      <div class="sheet-handle"></div>
+      <div class="sheet-grab"></div>
       <div class="modal-header">
-        <h3 id="modalTitle">Review Order — Table 1</h3>
-        <button id="closeModalBtn" class="close-btn" type="button" aria-label="Close">✕</button>
+        <h3 id="modalTitle">Order Summary — Table 01</h3>
+        <button id="closeModalBtn" class="icon-close-btn" type="button" aria-label="Close">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
 
-      <!-- Step 1: Cart + Voucher + Payment Choice -->
       <div id="checkoutStep">
         <div id="cartItemsList"></div>
 
-        <!-- Voucher Input -->
-        <div style="margin:12px 0; background:var(--surface-soft); border:1px dashed #d99b4e; border-radius:14px; padding:10px;">
-          <div style="font-size:12px; font-weight:800; margin-bottom:6px;">🎟️ Apply Voucher Code</div>
-          <div style="display:flex; gap:8px;">
-            <input id="voucherCodeInput" class="input" type="text" placeholder="e.g. WELCOME15, CHAI20" style="text-transform:uppercase; padding:8px 10px; font-size:13px;" />
-            <button id="applyVoucherBtn" class="btn btn-dark" type="button" style="padding:8px 12px;">Apply</button>
-            <button id="removeVoucherBtn" class="btn btn-outline hidden" type="button" style="padding:8px 10px;">Remove</button>
+        <!-- Promo Code Field -->
+        <div style="margin:14px 0; padding:12px; background:var(--surface-subtle); border:1px solid var(--border); border-radius:var(--radius-md);">
+          <label class="field-label" for="voucherCodeInput">Voucher / Promo Code</label>
+          <div style="display:flex; gap:8px; margin-top:6px;">
+            <input id="voucherCodeInput" class="input" type="text" placeholder="Enter code (e.g. CHAI20)" style="text-transform:uppercase;" />
+            <button id="applyVoucherBtn" class="btn btn-dark" type="button">Apply</button>
+            <button id="removeVoucherBtn" class="btn btn-outline hidden" type="button">Clear</button>
           </div>
           <div id="voucherStatusMsg" style="font-size:12px; margin-top:6px;"></div>
         </div>
 
-        <!-- Price Breakdown -->
-        <div style="display:grid; gap:4px; margin:10px 0 14px; font-size:13px;">
-          <div style="display:flex; justify-content:space-between; color:var(--muted);">
-            <span>Item Subtotal</span>
-            <span id="checkoutSubtotal">₹0</span>
+        <!-- Bill Breakdown -->
+        <div style="display:grid; gap:6px; margin:12px 0 16px; font-size:13px;">
+          <div style="display:flex; justify-content:space-between; color:var(--ink-secondary);">
+            <span>Item Total</span>
+            <span id="checkoutSubtotal" class="num">₹0</span>
           </div>
-          <div id="discountRow" class="hidden" style="display:flex; justify-content:space-between; color:var(--green); font-weight:700;">
+          <div id="discountRow" class="hidden" style="display:flex; justify-content:space-between; color:var(--green); font-weight:600;">
             <span id="discountLabel">Voucher Discount</span>
-            <span id="checkoutDiscount">-₹0</span>
+            <span id="checkoutDiscount" class="num">-₹0</span>
           </div>
-          <div style="display:flex; justify-content:space-between; align-items:center; font-size:17px; padding-top:6px; border-top:1px solid var(--border);">
-            <strong>Total Payable</strong>
-            <strong id="checkoutTotal">₹0</strong>
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:16px; font-weight:700; padding-top:8px; border-top:1px solid var(--border);">
+            <span>Total Payable</span>
+            <span id="checkoutTotal" class="num">₹0</span>
           </div>
         </div>
 
-        <div style="display:grid; gap:8px; margin-bottom:12px;">
-          <input id="customerName" class="input" type="text" placeholder="Your Name (optional, e.g. Rahul)" />
-          <input id="orderNotes" class="input" type="text" placeholder="Cooking note (optional, e.g. Less sugar, extra spicy)" />
+        <!-- Structured Guest & Kitchen Fields -->
+        <div style="display:grid; gap:10px; margin-bottom:14px;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="field-group">
+              <label class="field-label" for="customerName">Guest Name</label>
+              <input id="customerName" class="input" type="text" placeholder="e.g. Aarav" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="customerPhone">Phone (optional)</label>
+              <input id="customerPhone" class="input" type="tel" placeholder="10-digit number" />
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="orderNotes">Kitchen Instructions</label>
+            <input id="orderNotes" class="input" type="text" placeholder="Less sugar, extra ginger, less spicy..." />
+          </div>
         </div>
 
-        <div style="font-weight:800; font-size:13px; margin-bottom:4px;">Select Payment Method</div>
-        <div class="payment-options">
-          <button type="button" class="pay-option selected" data-method="online">
-            <strong>Online / UPI Pay</strong>
-            <small>Pay online first, then order goes to cook</small>
+        <div class="field-label" style="margin-bottom:6px;">Payment Method</div>
+        <div class="payment-grid" style="margin-bottom:14px;">
+          <button type="button" class="pay-tile selected" data-method="online">
+            <strong>UPI / Online</strong>
+            <small>Complete payment before placing</small>
           </button>
-          <button type="button" class="pay-option" data-method="cash">
+          <button type="button" class="pay-tile" data-method="cash">
             <strong>Cash at Counter</strong>
-            <small>Order now &amp; pay cash when served</small>
+            <small>Pay when your order is served</small>
           </button>
         </div>
 
-        <div id="checkoutError" class="note-box hidden" style="background:var(--red-soft); color:var(--red); margin-bottom:10px;"></div>
+        <div id="checkoutError" class="alert-box alert-error hidden" style="margin-bottom:12px;"></div>
 
-        <button id="placeOrderBtn" class="btn btn-primary" type="button" style="width:100%; padding:13px; font-size:14px;">
-          Proceed to Online Payment
+        <button id="placeOrderBtn" class="btn btn-primary" type="button" style="width:100%; height:44px;">
+          Continue to Payment
         </button>
       </div>
 
-      <!-- Step 2: Online Payment Completion -->
+      <!-- Online Payment Step -->
       <div id="onlinePayStep" class="hidden">
-        <div class="upi-box">
-          <div style="font-weight:800; font-size:17px; margin-bottom:4px;">Complete Online Payment</div>
-          <p style="margin:0 0 12px; font-size:12px; color:var(--muted);">
-            Scan with GPay / PhonePe / Paytm or tap the UPI app button below. Order sends to cook right after payment completes.
+        <div class="upi-panel">
+          <div style="font-weight:700; font-size:16px; margin-bottom:4px;">Complete UPI Payment</div>
+          <p style="margin:0 0 12px; font-size:12.5px; color:var(--ink-secondary);">
+            Scan with any UPI app or open directly on your phone. Your ticket is sent to the kitchen right after payment.
           </p>
-          <img id="upiQrImg" src="" alt="UPI Payment QR Code" />
-          <div style="margin:10px 0 4px; font-size:22px; font-weight:800;" id="upiAmountText">₹0</div>
-          <div style="font-size:12px; color:var(--muted);" id="upiPayeeText">UPI ID: tapribrew@upi</div>
-          <div style="font-size:11px; color:var(--muted); margin-top:4px;" id="upiIntentRef"></div>
+          <img id="upiQrImg" src="" alt="Merchant UPI QR Code" />
+          <div class="num" style="margin:10px 0 3px; font-size:22px; font-weight:700;" id="upiAmountText">₹0</div>
+          <div style="font-size:12px; color:var(--ink-secondary);" id="upiPayeeText">kettli@okaxis</div>
+          <div style="font-size:11px; color:var(--ink-muted); margin-top:4px;" id="upiIntentRef"></div>
 
           <div style="display:grid; gap:8px; margin-top:14px;">
-            <a id="upiDeepLink" href="#" class="btn btn-outline" style="text-decoration:none;">
-              Open UPI App on Phone
-            </a>
-            <button id="confirmOnlinePayBtn" class="btn btn-success" type="button" style="padding:13px;">
-              ✓ Complete Payment &amp; Send to Cook
+            <a id="upiDeepLink" href="#" class="btn btn-outline">Open UPI App</a>
+            <button id="confirmOnlinePayBtn" class="btn btn-success" type="button" style="height:44px;">
+              Confirm Payment &amp; Send Order
             </button>
-            <button id="backToCartBtn" class="btn btn-outline" type="button">
-              ← Back to Order Summary
-            </button>
+            <button id="backToCartBtn" class="btn btn-outline" type="button">Back to Order Summary</button>
           </div>
         </div>
-        <div id="onlinePayError" class="note-box hidden" style="background:var(--red-soft); color:var(--red); margin-top:10px;"></div>
+        <div id="onlinePayError" class="alert-box alert-error hidden" style="margin-top:10px;"></div>
       </div>
     </div>
   </div>
 
-  <!-- Premium In-App QR Scanner & Visual Table Selector Bottom Sheet -->
+  <!-- Table QR Scanner & Floor Selector Sheet -->
   <div id="scannerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal">
-      <div class="sheet-handle"></div>
+      <div class="sheet-grab"></div>
       <div class="modal-header">
-        <h3>📷 Scan Table QR or Pick Table</h3>
-        <button id="closeScannerBtn" class="close-btn" type="button" aria-label="Close">✕</button>
+        <h3>Scan Table QR</h3>
+        <button id="closeScannerBtn" class="icon-close-btn" type="button" aria-label="Close">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
 
-      <div class="scanner-shell">
-        <div class="scanner-viewport">
+      <div class="scanner-box">
+        <div class="scanner-viewfinder">
           <video id="scannerVideo" playsinline muted></video>
           <canvas id="scannerCanvas" class="hidden"></canvas>
-          <div class="scanner-frame">
-            <span class="scanner-corner tl"></span>
-            <span class="scanner-corner tr"></span>
-            <span class="scanner-corner bl"></span>
-            <span class="scanner-corner br"></span>
+          <div class="scanner-reticle">
+            <span class="reticle-corner tl"></span>
+            <span class="reticle-corner tr"></span>
+            <span class="reticle-corner bl"></span>
+            <span class="reticle-corner br"></span>
+            <div class="reticle-beam"></div>
           </div>
-          <div class="scanner-laser"></div>
         </div>
-        <div id="scannerStatusText" style="font-size:12px; color:#f6d59f; font-weight:600;">
-          Point camera at any Tapri &amp; Brew table QR stand...
-        </div>
-        <div style="display:flex; justify-content:center; gap:8px; margin-top:10px; flex-wrap:wrap;">
-          <button id="retryCameraBtn" class="btn btn-gold" type="button" style="padding:7px 12px; font-size:12px;">
-            🎥 Start Camera Scan
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span id="scannerStatusText" style="font-size:12px; color:#d6d2cb;">Point camera at a Kettli table stand</span>
+          <button id="retryCameraBtn" class="btn btn-light" type="button" style="padding:6px 10px; font-size:12px;">
+            Enable Camera
           </button>
         </div>
       </div>
 
-      <div style="margin-top:14px;">
-        <div style="font-weight:800; font-size:13px; margin-bottom:8px;">Or Select Your Table Directly:</div>
-        <div id="tableFloorGrid" class="table-floor-grid"></div>
-      </div>
+      <div id="tableZonesContainer"></div>
     </div>
   </div>
 

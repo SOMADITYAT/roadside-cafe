@@ -1,22 +1,23 @@
-# Tapri & Brew — Roadside Cafe Ordering System
+# Kettli — Craft Chai & Street Kitchen
 
-A complete table-QR ordering, real-time kitchen display, and Cash/Online payment app for a roadside cafe.
+Table QR ordering, real-time Kitchen Display System (KDS), Cash & UPI payment verification, voucher engine, and Supabase PostgreSQL backend.
 
-## Features
-- **Table QR Ordering (`/?table=3`)**: Customers scan the QR code on their table with their phone camera to open the menu pre-tagged with their table number.
-- **Cash or Online Payment**:
-  - **Online / UPI**: Generates a payment intent and scannable UPI QR + `upi://pay` deep link. Online payment must be completed before the order is sent to the cook.
-  - **Cash**: Sends the order directly to the kitchen marked `Cash Due`, and the counter/cook can mark cash collected once paid.
-- **Live Order Tracking (SSE)**: Customer phones receive instant real-time updates as the cook moves the order through `Sent to Cook` -> `Preparing` -> `Ready!` (with sound & vibration alert) -> `Served`.
-- **Cook / Kitchen Display (`/kitchen`)**: Live incoming order tickets, one-tap status buttons, cooking notes, cash collection button, and daily paid revenue stats.
-- **Table QRs & Menu Admin (`/admin`)**: Auto-detects your Wi-Fi LAN IP for phone scanning, generates printable QR tent cards per table, lets you customize your UPI ID, and toggles menu item availability (`In Stock` / `Sold Out`).
+## Architecture
+- **Customer Mobile App (`/`)**: Mobile-first table ordering (`/?table=1`), built-in QR camera scanner, zone-grouped floor picker, promo vouchers (`WELCOME15`, `CHAI20`, `KETTLI50`), UPI/Cash checkout, and live order tracking.
+- **Kitchen Display System (`/kitchen`)**: 3-column live order board (`New Orders`, `In Preparation`, `Ready to Serve`), audio alert toggle, cash collection tracking, and order history.
+- **Tables & Operations Console (`/admin`)**: Printable table QR stands, live table occupancy badges, cafe/UPI configuration, menu stock toggles, and Supabase connection status.
+- **Database (`data/store.js` + `supabase/schema.sql`)**: Uses Supabase PostgreSQL via `@supabase/supabase-js` when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set, with automatic local JSON / serverless `/tmp` fallback when unconfigured.
+
+## Supabase Setup
+1. Create a project at https://supabase.com and open **SQL Editor**.
+2. Paste and run the contents of `supabase/schema.sql`.
+3. Copy `.env.example` to `.env` (or add these to **Vercel → Project Settings → Environment Variables**):
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `SUPABASE_ANON_KEY`
 
 ## Run Locally
 ```powershell
 npm install
 npm start
 ```
-Then open:
-- Customer Order Page: http://localhost:3000/?table=1
-- Cook / Kitchen Display: http://localhost:3000/kitchen
-- Table QR & Menu Admin: http://localhost:3000/admin

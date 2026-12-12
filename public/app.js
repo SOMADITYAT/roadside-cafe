@@ -1,19 +1,4 @@
-const STORAGE_KEY = 'roadside_cafe_tracked_orders';
-
-const ITEM_ICONS = {
-  'masala-chai': '🫖',
-  'adrak-chai': '☕',
-  'cold-coffee': '🧋',
-  'nimbu-soda': '🍋',
-  'bun-maska': '🥐',
-  'vada-pav': '🍔',
-  'samosa-plate': '🥟',
-  'masala-maggi': '🍜',
-  'cheese-maggi': '🧀',
-  'bombay-sandwich': '🥪',
-  'peri-peri-fries': '🍟',
-  'brownie-icecream': '🍫'
-};
+const STORAGE_KEY = 'kettli_tracked_orders';
 
 const state = {
   cafe: null,
@@ -27,7 +12,7 @@ const state = {
   search: '',
   tableNumber: '1',
   cart: new Map(),
-  appliedVoucher: null, // { code, discountAmount, finalAmount }
+  appliedVoucher: null,
   paymentMethod: 'online',
   currentIntent: null,
   trackedOrderIds: [],
@@ -38,7 +23,6 @@ const state = {
 
 const el = {
   toast: document.getElementById('toast'),
-  confettiLayer: document.getElementById('confettiLayer'),
   cafeName: document.getElementById('cafeName'),
   cafeTagline: document.getElementById('cafeTagline'),
   tableBadge: document.getElementById('tableBadge'),
@@ -75,6 +59,7 @@ const el = {
   checkoutDiscount: document.getElementById('checkoutDiscount'),
   checkoutTotal: document.getElementById('checkoutTotal'),
   customerName: document.getElementById('customerName'),
+  customerPhone: document.getElementById('customerPhone'),
   orderNotes: document.getElementById('orderNotes'),
   placeOrderBtn: document.getElementById('placeOrderBtn'),
   checkoutError: document.getElementById('checkoutError'),
@@ -92,7 +77,7 @@ const el = {
   scannerCanvas: document.getElementById('scannerCanvas'),
   scannerStatusText: document.getElementById('scannerStatusText'),
   retryCameraBtn: document.getElementById('retryCameraBtn'),
-  tableFloorGrid: document.getElementById('tableFloorGrid')
+  tableZonesContainer: document.getElementById('tableZonesContainer')
 };
 
 function escapeHtml(str) {
@@ -117,26 +102,9 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 2600);
 }
 
-function launchConfetti() {
-  const colors = ['#dfa24f', '#c85a26', '#16a34a', '#ffffff', '#f59e0b'];
-  el.confettiLayer.innerHTML = '';
-  for (let i = 0; i < 24; i++) {
-    const piece = document.createElement('div');
-    piece.className = 'confetti-piece';
-    piece.style.left = `${10 + Math.random() * 80}%`;
-    piece.style.top = `${10 + Math.random() * 25}%`;
-    piece.style.background = colors[i % colors.length];
-    piece.style.animationDelay = `${Math.random() * 0.18}s`;
-    el.confettiLayer.appendChild(piece);
-  }
-  setTimeout(() => {
-    el.confettiLayer.innerHTML = '';
-  }, 1500);
-}
-
 function playReadyChime() {
   try {
-    if (navigator.vibrate) navigator.vibrate([180, 90, 180]);
+    if (navigator.vibrate) navigator.vibrate([160, 80, 160]);
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
@@ -145,15 +113,15 @@ function playReadyChime() {
       const gain = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.08, ctx.currentTime + idx * 0.12);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.12 + 0.25);
+      gain.gain.setValueAtTime(0.07, ctx.currentTime + idx * 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.12 + 0.24);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(ctx.currentTime + idx * 0.12);
-      osc.stop(ctx.currentTime + idx * 0.12 + 0.26);
+      osc.stop(ctx.currentTime + idx * 0.12 + 0.25);
     });
   } catch {
-    // ignore autoplay restriction
+    // ignore browser audio lock
   }
 }
 
@@ -226,13 +194,14 @@ function dismissOrderTracker(orderId) {
 
 function getTableLabel() {
   const tableObj = state.tables.find((t) => String(t.id) === String(state.tableNumber));
-  return tableObj ? tableObj.label : `Table ${state.tableNumber}`;
+  if (tableObj) return tableObj.label;
+  return `Table ${String(state.tableNumber).padStart(2, '0')}`;
 }
 
 function updateTableDisplay() {
   const label = getTableLabel();
   el.tableBadge.textContent = label;
-  el.modalTitle.textContent = `Review Order — ${label}`;
+  el.modalTitle.textContent = `Order Summary — ${label}`;
   renderCartBar();
 }
 
@@ -300,20 +269,20 @@ function renderVoucherCardsHtml(list) {
       const isApplied = state.appliedVoucher && state.appliedVoucher.code === v.code;
       const needed = Math.max(0, (v.minOrder || 0) - subtotalAmount);
       const helper = isApplied
-        ? '✓ Applied to cart'
+        ? 'Applied to current bag'
         : needed === 0
-          ? 'Tap to apply now'
-          : `Add ₹${needed} more to unlock`;
+          ? 'Tap to apply'
+          : `Add ₹${needed} more`;
 
       return `
-        <div class="voucher-pill-card ${isApplied ? 'applied' : ''}" data-code="${escapeHtml(v.code)}">
+        <div class="voucher-card ${isApplied ? 'applied' : ''}" data-code="${escapeHtml(v.code)}">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <span class="voucher-code-tag">${escapeHtml(v.code)}</span>
-            <span class="badge ${isApplied ? 'badge-paid' : 'badge-popular'}">${escapeHtml(v.badge || 'OFFER')}</span>
+            <span class="voucher-code">${escapeHtml(v.code)}</span>
+            <span class="badge ${isApplied ? 'badge-paid' : 'badge-neutral'}">${escapeHtml(v.badge || 'OFFER')}</span>
           </div>
-          <div style="font-weight:800; font-size:13px;">${escapeHtml(v.title)}</div>
-          <div style="font-size:11px; color:var(--muted); margin-top:2px;">${escapeHtml(v.description)}</div>
-          <div style="font-size:11px; font-weight:800; margin-top:6px; color:${isApplied ? 'var(--green)' : 'var(--accent)'};">
+          <div style="font-weight:600; font-size:13px;">${escapeHtml(v.title)}</div>
+          <div style="font-size:11.5px; color:var(--ink-secondary); margin-top:2px;">${escapeHtml(v.description)}</div>
+          <div class="num" style="font-size:11.5px; font-weight:600; margin-top:6px; color:${isApplied ? 'var(--green)' : 'var(--accent)'};">
             ${escapeHtml(helper)}
           </div>
         </div>
@@ -328,7 +297,7 @@ function renderVouchers() {
     return;
   }
   el.voucherStrip.innerHTML = renderVoucherCardsHtml(state.vouchers);
-  el.voucherStrip.querySelectorAll('.voucher-pill-card').forEach((card) => {
+  el.voucherStrip.querySelectorAll('.voucher-card').forEach((card) => {
     card.addEventListener('click', () => handleSelectVoucher(card.dataset.code));
   });
 }
@@ -336,16 +305,16 @@ function renderVouchers() {
 function renderVouchersTab() {
   el.vouchersView.innerHTML = `
     <div class="card">
-      <h2 style="margin:0 0 4px; font-size:18px;">🎟️ Available Cafe Vouchers</h2>
-      <p style="margin:0 0 12px; font-size:12px; color:var(--muted);">
-        Tap any voucher to apply it to your cart automatically. Works with both Online UPI &amp; Cash orders!
+      <h2 style="margin:0 0 4px; font-size:17px;">Offers &amp; Vouchers</h2>
+      <p style="margin:0 0 12px; font-size:12.5px; color:var(--ink-secondary);">
+        Select a voucher below to apply it to your current bag. Valid on both UPI and Cash orders.
       </p>
       <div style="display:grid; gap:10px;">
         ${renderVoucherCardsHtml(state.vouchers)}
       </div>
     </div>
   `;
-  el.vouchersView.querySelectorAll('.voucher-pill-card').forEach((card) => {
+  el.vouchersView.querySelectorAll('.voucher-card').forEach((card) => {
     card.addEventListener('click', () => handleSelectVoucher(card.dataset.code));
   });
 }
@@ -356,7 +325,7 @@ async function handleSelectVoucher(code, fromCheckout = false) {
   if (!cleanCode) return;
 
   if (totalQty === 0) {
-    showToast(`Add items to cart first, then tap ${cleanCode}!`);
+    showToast(`Add items first to apply ${cleanCode}`);
     return;
   }
 
@@ -376,8 +345,7 @@ async function handleSelectVoucher(code, fromCheckout = false) {
       code: data.voucher.code,
       discountAmount: data.discountAmount
     };
-    launchConfetti();
-    showToast(`🎉 ${data.voucher.code} applied! You saved ₹${data.discountAmount}`);
+    showToast(`${data.voucher.code} applied — saved ₹${data.discountAmount}`);
     renderVouchers();
     if (state.activeTab === 'vouchers') renderVouchersTab();
     renderCartBar();
@@ -435,7 +403,7 @@ function setCartQty(id, delta) {
   }
   renderMenu();
   renderVouchers();
-  renderCartBar(true);
+  renderCartBar();
 }
 
 function renderMenu() {
@@ -451,40 +419,39 @@ function renderMenu() {
   });
 
   if (filtered.length === 0) {
-    el.menuGrid.innerHTML = '<div class="card">No dishes match your search.</div>';
+    el.menuGrid.innerHTML = '<div class="card">No items match your search.</div>';
     return;
   }
 
   el.menuGrid.innerHTML = filtered
     .map((item, idx) => {
       const qty = state.cart.get(item.id) || 0;
-      const icon = ITEM_ICONS[item.id] || '🍽️';
       const actionHtml = !item.available
         ? '<span class="badge badge-cancelled">Sold Out</span>'
         : qty === 0
-          ? `<button class="btn btn-primary add-btn" data-id="${escapeHtml(item.id)}" style="padding:7px 13px;">+ Add</button>`
-          : `<div class="qty-control">
-               <button type="button" class="dec-btn" data-id="${escapeHtml(item.id)}">−</button>
-               <span>${qty}</span>
-               <button type="button" class="inc-btn" data-id="${escapeHtml(item.id)}">+</button>
+          ? `<button class="btn btn-outline add-btn" data-id="${escapeHtml(item.id)}" style="padding:7px 14px;">+ Add</button>`
+          : `<div class="qty-stepper">
+               <button type="button" class="dec-btn" data-id="${escapeHtml(item.id)}" aria-label="Decrease">−</button>
+               <span class="num">${qty}</span>
+               <button type="button" class="inc-btn" data-id="${escapeHtml(item.id)}" aria-label="Increase">+</button>
              </div>`;
 
       return `
-        <article class="menu-card ${item.available ? '' : 'sold-out'}" style="animation-delay:${Math.min(idx * 25, 220)}ms;">
-          <div class="dish-thumb">${icon}</div>
+        <article class="menu-item ${item.available ? '' : 'sold-out'}" style="animation-delay:${Math.min(idx * 20, 180)}ms;">
           <div>
-            <div style="display:flex; justify-content:space-between; gap:8px; align-items:flex-start;">
-              <h3 class="menu-title"><span class="veg-dot" title="Veg"></span>${escapeHtml(item.name)}</h3>
-              ${item.popular ? '<span class="badge badge-popular">Bestseller</span>' : ''}
+            <h3 class="menu-item-title">
+              <span class="veg-mark" title="Vegetarian"></span>${escapeHtml(item.name)}
+            </h3>
+            <p class="menu-item-desc">${escapeHtml(item.description)}</p>
+            <div class="menu-item-meta">
+              <span class="menu-item-price num">₹${item.price}</span>
+              <span class="menu-item-time num">${item.prepMinutes} min</span>
+              ${item.popular ? '<span class="badge badge-neutral">House Favorite</span>' : ''}
             </div>
-            <p class="menu-desc">${escapeHtml(item.description)}</p>
-            <div class="menu-bottom">
-              <div>
-                <div class="price">₹${item.price}</div>
-                <div class="prep-time">⏱ ~${item.prepMinutes} mins</div>
-              </div>
-              ${actionHtml}
-            </div>
+          </div>
+          <div class="menu-item-action">
+            <span style="font-size:11px; color:var(--ink-muted);">${escapeHtml(item.category)}</span>
+            ${actionHtml}
           </div>
         </article>
       `;
@@ -499,24 +466,18 @@ function renderMenu() {
   });
 }
 
-function renderCartBar(bump = false) {
+function renderCartBar() {
   const { totalQty, finalAmount, discountAmount } = getCartDetails();
   if (totalQty === 0) {
     el.cartBar.classList.add('hidden');
     return;
   }
   el.cartBar.classList.remove('hidden');
-  el.cartSummaryText.textContent = `${totalQty} item${totalQty > 1 ? 's' : ''} • ₹${finalAmount}`;
+  el.cartSummaryText.textContent = `${totalQty} item${totalQty > 1 ? 's' : ''} · ₹${finalAmount}`;
   el.cartSubText.textContent =
     discountAmount > 0
-      ? `${getTableLabel()} • Saved ₹${discountAmount} with ${state.appliedVoucher.code}`
-      : `${getTableLabel()} • Tap to review & pay`;
-
-  if (bump) {
-    el.cartBar.classList.remove('bump');
-    void el.cartBar.offsetWidth;
-    el.cartBar.classList.add('bump');
-  }
+      ? `${getTableLabel()} · Saved ₹${discountAmount}`
+      : `${getTableLabel()} · Ready to order`;
 }
 
 function renderCheckoutList() {
@@ -531,7 +492,7 @@ function renderCheckoutList() {
     el.voucherCodeInput.value = state.appliedVoucher.code;
     el.removeVoucherBtn.classList.remove('hidden');
     el.voucherStatusMsg.style.color = 'var(--green)';
-    el.voucherStatusMsg.textContent = `✓ ${state.appliedVoucher.code} applied — saving ₹${discountAmount}`;
+    el.voucherStatusMsg.textContent = `${state.appliedVoucher.code} applied (₹${discountAmount} off)`;
   } else {
     el.discountRow.classList.add('hidden');
     el.removeVoucherBtn.classList.add('hidden');
@@ -545,10 +506,10 @@ function renderCheckoutList() {
       (item) => `
       <div class="cart-line">
         <div>
-          <strong>${escapeHtml(item.name)}</strong>
-          <div style="font-size:12px; color:var(--muted);">₹${item.price} × ${item.qty}</div>
+          <strong style="font-weight:600;">${escapeHtml(item.name)}</strong>
+          <div class="num" style="font-size:12px; color:var(--ink-muted);">₹${item.price} × ${item.qty}</div>
         </div>
-        <strong>₹${item.lineTotal}</strong>
+        <strong class="num">₹${item.lineTotal}</strong>
       </div>
     `
     )
@@ -556,8 +517,8 @@ function renderCheckoutList() {
 
   el.placeOrderBtn.textContent =
     state.paymentMethod === 'online'
-      ? `Pay Online ₹${finalAmount} →`
-      : `Send Cash Order to Cook (₹${finalAmount})`;
+      ? `Pay Online ₹${finalAmount}`
+      : `Place Cash Order · ₹${finalAmount}`;
 }
 
 function renderTracker(forceEmptyMessage = false) {
@@ -578,12 +539,11 @@ function renderTracker(forceEmptyMessage = false) {
       el.trackerSection.classList.remove('hidden');
       el.trackerSection.innerHTML = `
         <div class="card" style="text-align:center; padding:28px 18px;">
-          <div style="font-size:36px; margin-bottom:8px;">🫖</div>
-          <h3 style="margin:0 0 6px;">No Active Orders Yet</h3>
-          <p style="margin:0 0 14px; font-size:13px; color:var(--muted);">
-            Order your favorite chai or snack from the Menu to track live cook updates right here!
+          <h3 style="margin:0 0 6px; font-size:16px;">No Active Orders</h3>
+          <p style="margin:0 0 14px; font-size:13px; color:var(--ink-secondary);">
+            Place an order from the menu to follow live preparation updates here.
           </p>
-          <button class="btn btn-primary" type="button" id="goMenuFromEmptyBtn">Browse Menu</button>
+          <button class="btn btn-dark" type="button" id="goMenuFromEmptyBtn">Browse Menu</button>
         </div>
       `;
       document.getElementById('goMenuFromEmptyBtn')?.addEventListener('click', () => setActiveTab('menu'));
@@ -598,10 +558,10 @@ function renderTracker(forceEmptyMessage = false) {
 
   const stepsOrder = ['pending', 'preparing', 'ready', 'served'];
   const stepLabels = {
-    pending: '1. To Cook',
-    preparing: '2. Cooking',
-    ready: '3. Ready!',
-    served: '4. Served'
+    pending: 'Received',
+    preparing: 'Preparing',
+    ready: 'Ready',
+    served: 'Served'
   };
 
   el.trackerSection.innerHTML = orders
@@ -612,32 +572,32 @@ function renderTracker(forceEmptyMessage = false) {
 
       const payBadge =
         order.paymentStatus === 'paid'
-          ? `<span class="badge badge-paid">✓ Paid (${escapeHtml(order.paymentDetails?.method === 'online' ? 'Online' : 'Cash')})</span>`
-          : `<span class="badge badge-cash">Cash Due: ₹${order.totalAmount}</span>`;
+          ? `<span class="badge badge-paid">Paid · ${escapeHtml(order.paymentDetails?.method === 'online' ? 'UPI' : 'Cash')}</span>`
+          : `<span class="badge badge-cash num">Cash Due ₹${order.totalAmount}</span>`;
 
-      const statusBadge = `<span class="badge badge-${escapeHtml(order.status)}">${escapeHtml(order.status.toUpperCase())}</span>`;
+      const statusBadge = `<span class="badge badge-${escapeHtml(order.status)}">${escapeHtml(stepLabels[order.status] || order.status)}</span>`;
 
       const stepperHtml = isCancelled
-        ? `<div class="note-box" style="background:var(--red-soft); color:var(--red); margin:10px 0;">This order was cancelled.</div>`
+        ? `<div class="alert-box alert-error" style="margin:10px 0;">This order was cancelled.</div>`
         : `<div class="stepper">
             ${stepsOrder
               .map((step, sIdx) => {
                 const cls = sIdx < idx ? 'done' : sIdx === idx ? 'active' : '';
-                return `<div class="step-box ${cls}">${stepLabels[step]}</div>`;
+                return `<div class="step-item ${cls}">${stepLabels[step]}</div>`;
               })
               .join('')}
           </div>`;
 
       const readyCallout = isReady
-        ? `<div class="note-box" style="background:var(--green-soft); color:var(--green); font-weight:800; margin-bottom:10px;">
-             🔔 Order #${order.orderNumber} is READY! Collect at counter or wait at Table ${escapeHtml(order.tableNumber)}.
+        ? `<div class="alert-box alert-success" style="margin-bottom:10px; font-weight:600;">
+             Order #${order.orderNumber} is ready for Table ${escapeHtml(order.tableNumber)}.
            </div>`
         : '';
 
       const historyHtml = (order.statusHistory || [])
         .map(
           (entry) => `
-          <div class="timeline-item">
+          <div class="timeline-row">
             <time>${escapeHtml(formatTime(entry.at))}</time>
             <span>${escapeHtml(entry.message)}</span>
           </div>
@@ -647,27 +607,27 @@ function renderTracker(forceEmptyMessage = false) {
 
       const itemSummary = (order.items || []).map((i) => `${i.qty}× ${i.name}`).join(', ');
       const voucherInfo = order.voucherCode
-        ? ` • <span style="color:var(--green); font-weight:700;">${escapeHtml(order.voucherCode)} (-₹${order.discountAmount})</span>`
+        ? ` · ${escapeHtml(order.voucherCode)} (-₹${order.discountAmount})`
         : '';
 
       return `
-        <article class="tracker-card ${isReady ? 'ready-glow' : ''}">
+        <article class="tracker-card ${isReady ? 'ready-highlight' : ''}">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
             <div>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <strong style="font-size:16px;">Order #${order.orderNumber}</strong>
-                <span class="table-pill">Table ${escapeHtml(order.tableNumber)}</span>
+                <strong class="num" style="font-size:15.5px;">Order #${order.orderNumber}</strong>
+                <span class="badge badge-neutral num">Table ${escapeHtml(order.tableNumber)}</span>
                 ${statusBadge}
                 ${payBadge}
               </div>
-              <div style="font-size:12px; color:var(--muted); margin-top:4px;">
-                ${escapeHtml(itemSummary)} • <strong>₹${order.totalAmount}</strong>${voucherInfo} • ~${order.estimatedMinutes}m
+              <div class="num" style="font-size:12px; color:var(--ink-secondary); margin-top:4px;">
+                ${escapeHtml(itemSummary)} · <strong>₹${order.totalAmount}</strong>${voucherInfo} · Est. ${order.estimatedMinutes} min
               </div>
             </div>
             ${
               order.status === 'served' || isCancelled
-                ? `<button class="btn btn-outline dismiss-track-btn" data-id="${escapeHtml(order.id)}" style="padding:5px 9px; font-size:11px;">Hide</button>`
-                : `<span style="font-size:11px; color:var(--green); font-weight:800;"><span class="live-dot"></span>Live</span>`
+                ? `<button class="btn btn-outline dismiss-track-btn" data-id="${escapeHtml(order.id)}" style="padding:5px 9px; font-size:11.5px;">Dismiss</button>`
+                : `<span class="live-indicator"><span class="live-dot"></span>Live</span>`
             }
           </div>
 
@@ -717,6 +677,7 @@ async function handlePlaceOrderClick() {
         body: JSON.stringify({
           tableNumber: state.tableNumber,
           customerName: el.customerName.value,
+          customerPhone: el.customerPhone.value,
           notes: el.orderNotes.value,
           items: items.map((i) => ({ id: i.id, qty: i.qty })),
           paymentMethod: 'cash',
@@ -734,8 +695,7 @@ async function handlePlaceOrderClick() {
       renderCartBar();
       closeCheckout();
       addTrackedOrder(data.order);
-      launchConfetti();
-      showToast(`✅ Order #${data.order.orderNumber} sent to cook!`);
+      showToast(`Order #${data.order.orderNumber} sent to kitchen`);
       setActiveTab('orders');
       return;
     }
@@ -750,13 +710,13 @@ async function handlePlaceOrderClick() {
       })
     });
     const intentData = await intentRes.json();
-    if (!intentRes.ok) throw new Error(intentData.error || 'Could not start online payment.');
+    if (!intentRes.ok) throw new Error(intentData.error || 'Could not initialize payment.');
 
     state.currentIntent = intentData;
     el.upiQrImg.src = intentData.qrDataUrl;
     el.upiAmountText.textContent = `₹${intentData.amount}`;
-    el.upiPayeeText.textContent = `${intentData.payeeName} • UPI ID: ${intentData.upiId}`;
-    el.upiIntentRef.textContent = `Ref: ${intentData.intentId}${intentData.voucherCode ? ` • Voucher ${intentData.voucherCode} applied` : ''}`;
+    el.upiPayeeText.textContent = `${intentData.payeeName} · ${intentData.upiId}`;
+    el.upiIntentRef.textContent = `Reference: ${intentData.intentId}${intentData.voucherCode ? ` · ${intentData.voucherCode}` : ''}`;
     el.upiDeepLink.href = intentData.upiUri;
 
     el.checkoutStep.classList.add('hidden');
@@ -774,7 +734,7 @@ async function handleConfirmOnlinePayment() {
   const { items } = getCartDetails();
   el.onlinePayError.classList.add('hidden');
   el.confirmOnlinePayBtn.disabled = true;
-  el.confirmOnlinePayBtn.textContent = 'Verifying & Sending to Cook...';
+  el.confirmOnlinePayBtn.textContent = 'Verifying Payment...';
 
   try {
     const verifyRes = await fetch('/api/payments/verify', {
@@ -794,6 +754,7 @@ async function handleConfirmOnlinePayment() {
       body: JSON.stringify({
         tableNumber: state.tableNumber,
         customerName: el.customerName.value,
+        customerPhone: el.customerPhone.value,
         notes: el.orderNotes.value,
         items: items.map((i) => ({ id: i.id, qty: i.qty })),
         paymentMethod: 'online',
@@ -813,50 +774,64 @@ async function handleConfirmOnlinePayment() {
     renderCartBar();
     closeCheckout();
     addTrackedOrder(orderData.order);
-    launchConfetti();
-    showToast(`🎉 Paid! Order #${orderData.order.orderNumber} sent to cook`);
+    showToast(`Paid · Order #${orderData.order.orderNumber} sent to kitchen`);
     setActiveTab('orders');
   } catch (err) {
     el.onlinePayError.textContent = err.message;
     el.onlinePayError.classList.remove('hidden');
   } finally {
     el.confirmOnlinePayBtn.disabled = false;
-    el.confirmOnlinePayBtn.textContent = '✓ Complete Payment & Send to Cook';
+    el.confirmOnlinePayBtn.textContent = 'Confirm Payment & Send Order';
   }
 }
 
-/* Premium In-App QR Scanner & Visual Table Selector */
+/* Zone-grouped Table Floor Picker & QR Scanner */
 function renderTableFloorGrid() {
-  el.tableFloorGrid.innerHTML = state.tables
-    .map((t) => {
-      const selected = String(t.id) === String(state.tableNumber);
-      const st = state.tableStates[String(t.id)] || { status: 'available' };
-      const statusText =
-        st.status === 'available'
-          ? 'Ready to seat'
-          : st.status === 'ready'
-            ? `Order #${st.orderNumber} Ready!`
-            : `Active #${st.orderNumber}`;
+  const byZone = new Map();
+  for (const t of state.tables) {
+    const zone = t.area || 'Main Floor';
+    if (!byZone.has(zone)) byZone.set(zone, []);
+    byZone.get(zone).push(t);
+  }
+
+  el.tableZonesContainer.innerHTML = [...byZone.entries()]
+    .map(([zone, tables]) => {
+      const cards = tables
+        .map((t) => {
+          const selected = String(t.id) === String(state.tableNumber);
+          const st = state.tableStates[String(t.id)] || { status: 'available' };
+          const statusLabel =
+            st.status === 'available'
+              ? `${t.seats || 4} seats · Open`
+              : st.status === 'ready'
+                ? `Order #${st.orderNumber} Ready`
+                : `Order #${st.orderNumber} Active`;
+
+          return `
+            <button type="button" class="table-tile ${selected ? 'selected' : ''}" data-table="${escapeHtml(t.id)}">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong class="num" style="font-size:13.5px;">${escapeHtml(t.label)}</strong>
+                <span style="font-size:10.5px; opacity:0.75;">${selected ? 'Selected' : 'Select'}</span>
+              </div>
+              <div class="num" style="font-size:11px; margin-top:4px; opacity:${selected ? '0.85' : '0.7'};">
+                ${escapeHtml(statusLabel)}
+              </div>
+            </button>
+          `;
+        })
+        .join('');
 
       return `
-        <button type="button" class="table-floor-card ${selected ? 'selected' : ''}" data-table="${escapeHtml(t.id)}">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong style="font-size:14px;">${escapeHtml(t.label)}</strong>
-            <span style="font-size:10px; opacity:0.8;">${selected ? '✓ Selected' : 'Select'}</span>
-          </div>
-          <div style="font-size:11px; opacity:0.75; margin-top:2px;">${escapeHtml(t.area || '')}</div>
-          <div style="font-size:10px; margin-top:5px; color:${selected ? 'var(--gold)' : 'var(--accent)'}; font-weight:700;">
-            ${escapeHtml(statusText)}
-          </div>
-        </button>
+        <div class="table-zone-group">
+          <div class="table-zone-label">${escapeHtml(zone)}</div>
+          <div class="table-floor-grid">${cards}</div>
+        </div>
       `;
     })
     .join('');
 
-  el.tableFloorGrid.querySelectorAll('.table-floor-card').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      lockOntoTable(btn.dataset.table);
-    });
+  el.tableZonesContainer.querySelectorAll('.table-tile').forEach((btn) => {
+    btn.addEventListener('click', () => lockOntoTable(btn.dataset.table));
   });
 }
 
@@ -866,8 +841,8 @@ function lockOntoTable(tableId) {
   renderTableFloorGrid();
   stopScannerCamera();
   el.scannerModal.classList.add('hidden');
-  if (navigator.vibrate) navigator.vibrate(90);
-  showToast(`✓ Locked onto ${getTableLabel()}`);
+  if (navigator.vibrate) navigator.vibrate(80);
+  showToast(`Switched to ${getTableLabel()}`);
 }
 
 function parseScannedTable(rawText) {
@@ -899,7 +874,7 @@ function stopScannerCamera() {
 async function startScannerCamera() {
   stopScannerCamera();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    el.scannerStatusText.textContent = 'Camera unavailable in this browser — pick your table below.';
+    el.scannerStatusText.textContent = 'Camera unavailable — select your table below';
     return;
   }
 
@@ -912,7 +887,7 @@ async function startScannerCamera() {
     state.scannerStream = stream;
     el.scannerVideo.srcObject = stream;
     await el.scannerVideo.play();
-    el.scannerStatusText.textContent = 'Align the Table QR inside the gold corners...';
+    el.scannerStatusText.textContent = 'Align the table QR inside the frame';
 
     const detector = 'BarcodeDetector' in window ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
     const ctx = el.scannerCanvas.getContext('2d', { willReadFrequently: true });
@@ -938,15 +913,15 @@ async function startScannerCamera() {
           if (tableId) {
             lockOntoTable(tableId);
           } else {
-            el.scannerStatusText.textContent = `Scanned QR (${foundText.slice(0, 32)}) — not a cafe table QR.`;
+            el.scannerStatusText.textContent = 'Unrecognized QR — scan a Kettli table code';
           }
         }
       } catch {
-        // ignore single frame error
+        // ignore transient frame read error
       }
     }, 280);
   } catch {
-    el.scannerStatusText.textContent = 'Camera permission denied or unavailable — select your table below.';
+    el.scannerStatusText.textContent = 'Camera access denied — select your table below';
   }
 }
 
@@ -984,7 +959,7 @@ function connectEvents() {
       renderTracker();
       if (prev && prev.status !== order.status && order.status === 'ready') {
         playReadyChime();
-        showToast(`🔔 Order #${order.orderNumber} is READY!`);
+        showToast(`Order #${order.orderNumber} is ready`);
       }
     } catch {
       // ignore malformed event
@@ -1040,9 +1015,9 @@ function init() {
   el.closeScannerBtn.addEventListener('click', closeScannerModal);
   el.retryCameraBtn.addEventListener('click', startScannerCamera);
 
-  document.querySelectorAll('.pay-option').forEach((btn) => {
+  document.querySelectorAll('.pay-tile').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.pay-option').forEach((b) => b.classList.remove('selected'));
+      document.querySelectorAll('.pay-tile').forEach((b) => b.classList.remove('selected'));
       btn.classList.add('selected');
       state.paymentMethod = btn.dataset.method;
       renderCheckoutList();

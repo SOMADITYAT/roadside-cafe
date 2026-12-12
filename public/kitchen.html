@@ -3,25 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cook &amp; Kitchen Display — Tapri &amp; Brew Cafe</title>
+  <title>Kettli — Kitchen Display</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-mark">CK</div>
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24">
+            <path d="M5 8h11v6a5.5 5.5 0 0 1-5.5 5.5A5.5 5.5 0 0 1 5 14V8Z" />
+            <path d="M16 10h2.5a2.5 2.5 0 0 1 0 5H16" />
+            <path d="M8 4v2M12 4v2" />
+          </svg>
+        </div>
         <div>
-          <h1>Cook / Kitchen Display</h1>
-          <p><span class="live-dot"></span>Live order stream • Updates customer phones automatically</p>
+          <h1 class="brand-title">Kettli Kitchen Display</h1>
+          <p class="brand-sub"><span class="live-indicator"><span class="live-dot"></span>Live order queue</span></p>
         </div>
       </div>
 
       <div class="nav-pills">
-        <button id="soundToggleBtn" class="nav-pill" type="button">🔔 Sound: ON</button>
-        <a class="nav-pill" href="/">Order Page</a>
-        <a class="nav-pill active" href="/kitchen">Cook / Kitchen</a>
-        <a class="nav-pill" href="/admin">Table QRs</a>
+        <button id="soundToggleBtn" class="nav-pill" type="button">Sound: On</button>
+        <a class="nav-pill" href="/">Order App</a>
+        <a class="nav-pill active" href="/kitchen">Kitchen</a>
+        <a class="nav-pill" href="/admin">Tables &amp; QR</a>
       </div>
     </div>
   </header>
@@ -29,32 +35,33 @@
   <main class="container-wide">
     <section class="stats-grid">
       <div class="stat-card">
-        <span>New / Pending</span>
-        <strong id="statPending">0</strong>
+        <span>New Orders</span>
+        <strong id="statPending" class="num">0</strong>
       </div>
       <div class="stat-card">
-        <span>Cooking Now</span>
-        <strong id="statPreparing">0</strong>
+        <span>In Preparation</span>
+        <strong id="statPreparing" class="num">0</strong>
       </div>
       <div class="stat-card">
-        <span>Ready for Pickup</span>
-        <strong id="statReady">0</strong>
+        <span>Ready to Serve</span>
+        <strong id="statReady" class="num">0</strong>
       </div>
       <div class="stat-card">
         <span>Paid Revenue</span>
-        <strong id="statRevenue">₹0</strong>
+        <strong id="statRevenue" class="num">₹0</strong>
       </div>
     </section>
 
     <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
-      <div class="categories" style="margin-bottom:0; padding-bottom:0;">
-        <button class="chip active" data-view="active">Active Queue</button>
-        <button class="chip" data-view="history">Served &amp; Cancelled</button>
+      <div style="display:flex; gap:8px;">
+        <button class="chip active" data-view="active" type="button">Live Board</button>
+        <button class="chip" data-view="history" type="button">Completed History</button>
       </div>
-      <button id="refreshBtn" class="btn btn-outline">↻ Refresh</button>
+      <button id="refreshBtn" class="btn btn-outline" type="button">Refresh Queue</button>
     </div>
 
-    <section id="kitchenGrid" class="kitchen-grid"></section>
+    <section id="kdsBoard" class="kds-board"></section>
+    <section id="historyGrid" class="hidden" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(310px, 1fr)); gap:14px;"></section>
   </main>
 
   <script src="/kitchen.js"></script>

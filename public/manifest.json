@@ -1,14 +1,14 @@
 {
-  "name": "Tapri & Brew — Roadside Cafe",
-  "short_name": "Tapri & Brew",
-  "description": "Scan table QR, apply cafe vouchers, pay via UPI or Cash, and track your order live.",
+  "name": "Kettli — Craft Chai & Street Kitchen",
+  "short_name": "Kettli",
+  "description": "Table QR ordering, live kitchen tracking, and UPI or Cash checkout.",
   "start_url": "/?table=1",
   "display": "standalone",
-  "background_color": "#fbf6ef",
-  "theme_color": "#1c130d",
+  "background_color": "#f8f7f4",
+  "theme_color": "#141413",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='32' fill='%231c130d'/%3E%3Ctext x='64' y='78' text-anchor='middle' font-size='56' font-family='Georgia,serif' fill='%23e5a95c'%3ETB%3C/text%3E%3C/svg%3E",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23141413'/%3E%3Cpath d='M36 44h42v26a18 18 0 0 1-18 18H54a18 18 0 0 1-18-18V44zm42 8h10a10 10 0 0 1 0 20H78' fill='none' stroke='%23f8f7f4' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
       "sizes": "128x128",
       "type": "image/svg+xml"
     }

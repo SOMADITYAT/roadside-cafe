@@ -3,71 +3,116 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Table QRs &amp; Menu Admin — Tapri &amp; Brew Cafe</title>
+  <title>Kettli — Tables, QR Stands &amp; Operations</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-mark">QR</div>
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24">
+            <path d="M5 8h11v6a5.5 5.5 0 0 1-5.5 5.5A5.5 5.5 0 0 1 5 14V8Z" />
+            <path d="M16 10h2.5a2.5 2.5 0 0 1 0 5H16" />
+            <path d="M8 4v2M12 4v2" />
+          </svg>
+        </div>
         <div>
-          <h1>Table QR Codes &amp; Cafe Manager</h1>
-          <p>Print table QRs for phones, configure UPI ID &amp; toggle menu stock</p>
+          <h1 class="brand-title">Kettli Operations</h1>
+          <p class="brand-sub">Tables, QR Tent Cards, Menu Stock &amp; Database</p>
         </div>
       </div>
 
       <div class="nav-pills">
-        <a class="nav-pill" href="/">Order Page</a>
-        <a class="nav-pill" href="/kitchen">Cook / Kitchen</a>
-        <a class="nav-pill active" href="/admin">Table QRs</a>
+        <span id="backendPill" class="badge badge-neutral">Checking backend...</span>
+        <a class="nav-pill" href="/">Order App</a>
+        <a class="nav-pill" href="/kitchen">Kitchen</a>
+        <a class="nav-pill active" href="/admin">Tables &amp; QR</a>
       </div>
     </div>
   </header>
 
-  <main class="container-wide">
-    <section class="card no-print" style="margin-bottom:18px;">
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px;">
+  <main class="container-wide" style="display:grid; gap:20px;">
+    <!-- Cafe Settings + QR Base URL -->
+    <section class="card no-print">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:20px;">
         <div>
-          <h3 style="margin:0 0 8px;">1. Phone Scan Base URL</h3>
-          <p style="margin:0 0 8px; font-size:13px; color:var(--muted);">
-            Use your Wi-Fi LAN IP (so customer phones on the same Wi-Fi can scan) or your live domain.
+          <h2 style="margin:0 0 4px; font-size:16px;">QR Target Domain</h2>
+          <p style="margin:0 0 10px; font-size:12.5px; color:var(--ink-secondary);">
+            Point table QR codes to your live Vercel URL or local Wi-Fi IP so phones open the table directly.
           </p>
-          <div style="display:flex; gap:8px;">
-            <input id="baseUrlInput" class="input" type="url" placeholder="http://192.168.1.10:3000" />
-            <button id="applyBaseUrlBtn" class="btn btn-dark">Update QRs</button>
+          <div class="field-group">
+            <label class="field-label" for="baseUrlInput">Base URL</label>
+            <div style="display:flex; gap:8px;">
+              <input id="baseUrlInput" class="input" type="url" placeholder="https://roadside-cafe.vercel.app" />
+              <button id="applyBaseUrlBtn" class="btn btn-dark" type="button">Apply</button>
+            </div>
           </div>
           <div id="lanHints" style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;"></div>
         </div>
 
         <div>
-          <h3 style="margin:0 0 8px;">2. Cafe &amp; Online UPI Settings</h3>
-          <div style="display:grid; gap:8px;">
-            <input id="cafeNameInput" class="input" type="text" placeholder="Cafe Name" />
-            <input id="upiIdInput" class="input" type="text" placeholder="Merchant UPI ID (e.g. mycafe@okicici)" />
-            <button id="saveCafeBtn" class="btn btn-primary">Save Cafe &amp; UPI Settings</button>
+          <h2 style="margin:0 0 4px; font-size:16px;">Storefront &amp; Merchant UPI</h2>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
+            <div class="field-group">
+              <label class="field-label" for="cafeNameInput">Brand Name</label>
+              <input id="cafeNameInput" class="input" type="text" placeholder="Kettli" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="upiIdInput">Merchant UPI ID</label>
+              <input id="upiIdInput" class="input" type="text" placeholder="kettli@okaxis" />
+            </div>
           </div>
-          <div id="cafeSavedMsg" style="font-size:12px; color:var(--green); margin-top:6px;"></div>
+          <div style="display:flex; align-items:center; gap:12px; margin-top:10px;">
+            <button id="saveCafeBtn" class="btn btn-primary" type="button">Save Settings</button>
+            <span id="cafeSavedMsg" style="font-size:12.5px; color:var(--green); font-weight:600;"></span>
+          </div>
         </div>
       </div>
     </section>
 
-    <section style="margin-bottom:24px;">
-      <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
-        <h2 style="margin:0;">Table QR Tent Cards</h2>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <input id="newTableArea" class="input" style="width:170px;" type="text" placeholder="Area (e.g. Patio)" />
-          <button id="addTableBtn" class="btn btn-outline">+ Add Table</button>
-          <button id="printQrBtn" class="btn btn-dark">🖨 Print All QR Cards</button>
+    <!-- Table Creation & Printable QR Tent Cards -->
+    <section>
+      <div class="no-print" style="display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+        <div>
+          <h2 style="margin:0; font-size:18px;">Dining Tables &amp; QR Stands</h2>
+          <p style="margin:2px 0 0; font-size:12.5px; color:var(--ink-secondary);">
+            Live table occupancy synced with active kitchen tickets.
+          </p>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
+          <div class="field-group">
+            <label class="field-label" for="newTableArea">Seating Zone</label>
+            <input id="newTableArea" class="input" style="width:155px;" type="text" placeholder="e.g. Courtyard" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="newTableSeats">Seats</label>
+            <input id="newTableSeats" class="input num" style="width:82px;" type="number" min="1" max="16" value="4" />
+          </div>
+          <button id="addTableBtn" class="btn btn-outline" type="button" style="height:42px;">Add Table</button>
+          <button id="printQrBtn" class="btn btn-dark" type="button" style="height:42px;">Print Table Cards</button>
         </div>
       </div>
 
       <div id="qrGrid" class="qr-grid"></div>
     </section>
 
+    <!-- Menu Availability -->
     <section class="card no-print">
-      <h2 style="margin:0 0 12px;">Menu Availability (Live Sync)</h2>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0; font-size:16px;">Menu Item Availability</h2>
+          <p style="margin:2px 0 0; font-size:12.5px; color:var(--ink-secondary);">Changes reflect immediately on customer phones.</p>
+        </div>
+      </div>
       <div id="adminMenuList" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px;"></div>
+    </section>
+
+    <!-- Supabase Connection Status -->
+    <section class="card no-print">
+      <h2 style="margin:0 0 6px; font-size:16px;">Database Backend (Supabase)</h2>
+      <p id="supabaseHelpText" style="margin:0; font-size:13px; color:var(--ink-secondary); line-height:1.5;"></p>
     </section>
   </main>
 

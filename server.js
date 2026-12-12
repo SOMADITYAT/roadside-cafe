@@ -1,9 +1,10 @@
+require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
-const { readDb, writeDb } = require('./data/store');
+const store = require('./data/store');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -12,7 +13,6 @@ const IS_SERVERLESS = Boolean(process.env.VERCEL);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Active SSE clients (used when running as a persistent Node server)
 const sseClients = new Set();
 
 function broadcastEvent(eventName, payload) {
@@ -54,7 +54,7 @@ function getLanAddresses() {
 
 function buildOrderLines(rawItems, menu) {
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
-    return { error: 'Your cart is empty.' };
+    return { error: 'Your bag is empty.' };
   }
 
   const menuMap = new Map(menu.map((item) => [item.id, item]));
@@ -103,7 +103,7 @@ function applyVoucher(voucherCode, subtotal, vouchers = []) {
     return { error: `Voucher "${clean}" is invalid or expired.` };
   }
   if (subtotal < (voucher.minOrder || 0)) {
-    return { error: `Add ₹${voucher.minOrder - subtotal} more to apply ${voucher.code} (min ₹${voucher.minOrder}).` };
+    return { error: `Add ₹${voucher.minOrder - subtotal} more to use ${voucher.code} (min ₹${voucher.minOrder}).` };
   }
   let discount = 0;
   if (voucher.type === 'percent') {
@@ -135,11 +135,11 @@ function getTableStates(tables = [], orders = []) {
 }
 
 const STATUS_MESSAGES = {
-  pending: 'Order received and sent to the kitchen.',
-  preparing: 'Cook has started preparing your order.',
-  ready: 'Order is READY! Please collect or wait for serving.',
-  served: 'Order served. Enjoy your meal!',
-  cancelled: 'Order was cancelled.'
+  pending: 'Order received by kitchen',
+  preparing: 'Kitchen is preparing your order',
+  ready: 'Order is ready for pickup / table service',
+  served: 'Order served',
+  cancelled: 'Order cancelled'
 };
 
 // Page routes
@@ -151,7 +151,18 @@ app.get('/admin', (_req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
-// Real-time SSE stream (falls back cleanly to polling in serverless environments)
+// Backend status & public config
+app.get('/api/health', (_req, res) => {
+  const info = store.getBackendInfo();
+  res.json({
+    ok: true,
+    backend: info.backend,
+    supabaseConfigured: info.supabaseConfigured,
+    serverless: IS_SERVERLESS
+  });
+});
+
+// Real-time SSE stream
 app.get('/api/events', (req, res) => {
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
@@ -174,30 +185,34 @@ app.get('/api/events', (req, res) => {
   });
 });
 
-// Network info for QR base URL
 app.get('/api/network-info', (req, res) => {
   const lanAddresses = getLanAddresses();
   const hostHeader = req.get('host') || `localhost:${PORT}`;
   const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+  const backend = store.getBackendInfo();
   res.json({
     port: PORT,
     requestOrigin: `${protocol}://${hostHeader}`,
-    lanAddresses
+    lanAddresses,
+    backend: backend.backend,
+    supabaseConfigured: backend.supabaseConfigured
   });
 });
 
-// Menu, tables, vouchers, cafe settings
+// Catalog
 app.get('/api/menu', async (_req, res, next) => {
   try {
-    const db = await readDb();
-    const categories = [...new Set(db.menu.map((item) => item.category))];
+    const catalog = await store.getCatalog();
+    const categories = [...new Set(catalog.menu.map((item) => item.category))];
+    const backend = store.getBackendInfo();
     res.json({
-      cafe: db.cafe,
-      tables: db.tables,
-      tableStates: getTableStates(db.tables, db.orders),
-      vouchers: (db.vouchers || []).filter((v) => v.active),
+      cafe: catalog.cafe,
+      tables: catalog.tables,
+      tableStates: getTableStates(catalog.tables, catalog.orders),
+      vouchers: (catalog.vouchers || []).filter((v) => v.active),
       categories,
-      menu: db.menu
+      menu: catalog.menu,
+      backend: backend.backend
     });
   } catch (err) {
     next(err);
@@ -206,13 +221,13 @@ app.get('/api/menu', async (_req, res, next) => {
 
 app.post('/api/vouchers/validate', async (req, res, next) => {
   try {
-    const db = await readDb();
+    const catalog = await store.getCatalog();
     const { code, items } = req.body || {};
-    const built = buildOrderLines(items, db.menu);
+    const built = buildOrderLines(items, catalog.menu);
     if (built.error) {
       return res.status(400).json({ error: built.error });
     }
-    const result = applyVoucher(code, built.subtotalAmount, db.vouchers);
+    const result = applyVoucher(code, built.subtotalAmount, catalog.vouchers);
     if (result.error) {
       return res.status(400).json({ error: result.error });
     }
@@ -230,17 +245,17 @@ app.post('/api/vouchers/validate', async (req, res, next) => {
 
 app.patch('/api/cafe', async (req, res, next) => {
   try {
-    const db = await readDb();
     const { name, tagline, upiId, upiPayeeName } = req.body || {};
-    if (typeof name === 'string' && name.trim()) db.cafe.name = name.trim().slice(0, 80);
-    if (typeof tagline === 'string') db.cafe.tagline = tagline.trim().slice(0, 140);
-    if (typeof upiId === 'string' && upiId.trim()) db.cafe.upiId = upiId.trim().slice(0, 80);
+    const patch = {};
+    if (typeof name === 'string' && name.trim()) patch.name = name.trim().slice(0, 80);
+    if (typeof tagline === 'string') patch.tagline = tagline.trim().slice(0, 140);
+    if (typeof upiId === 'string' && upiId.trim()) patch.upiId = upiId.trim().slice(0, 80);
     if (typeof upiPayeeName === 'string' && upiPayeeName.trim()) {
-      db.cafe.upiPayeeName = upiPayeeName.trim().slice(0, 80);
+      patch.upiPayeeName = upiPayeeName.trim().slice(0, 80);
     }
-    await writeDb(db);
-    broadcastEvent('menu_updated', { cafe: db.cafe });
-    res.json({ cafe: db.cafe });
+    const cafe = await store.updateCafe(patch);
+    broadcastEvent('menu_updated', { cafe });
+    res.json({ cafe });
   } catch (err) {
     next(err);
   }
@@ -248,15 +263,14 @@ app.patch('/api/cafe', async (req, res, next) => {
 
 app.patch('/api/menu/:id', async (req, res, next) => {
   try {
-    const db = await readDb();
-    const item = db.menu.find((m) => m.id === req.params.id);
+    const { available, price } = req.body || {};
+    const patch = {};
+    if (typeof available === 'boolean') patch.available = available;
+    if (typeof price === 'number' && price > 0) patch.price = Math.round(price);
+    const item = await store.updateMenuItem(req.params.id, patch);
     if (!item) {
       return res.status(404).json({ error: 'Menu item not found.' });
     }
-    const { available, price } = req.body || {};
-    if (typeof available === 'boolean') item.available = available;
-    if (typeof price === 'number' && price > 0) item.price = Math.round(price);
-    await writeDb(db);
     broadcastEvent('menu_updated', { item });
     res.json({ item });
   } catch (err) {
@@ -266,18 +280,13 @@ app.patch('/api/menu/:id', async (req, res, next) => {
 
 app.post('/api/tables', async (req, res, next) => {
   try {
-    const db = await readDb();
-    const { label, area } = req.body || {};
-    const maxId = db.tables.reduce((max, t) => Math.max(max, Number(t.id) || 0), 0);
-    const newId = maxId + 1;
-    const table = {
-      id: newId,
-      label: typeof label === 'string' && label.trim() ? label.trim().slice(0, 40) : `Table ${newId}`,
-      area: typeof area === 'string' && area.trim() ? area.trim().slice(0, 40) : 'Main Seating'
-    };
-    db.tables.push(table);
-    await writeDb(db);
-    res.status(201).json({ table, tables: db.tables });
+    const { label, area, seats } = req.body || {};
+    const out = await store.addTable({
+      label: typeof label === 'string' && label.trim() ? label.trim().slice(0, 40) : '',
+      area: typeof area === 'string' && area.trim() ? area.trim().slice(0, 40) : 'Main Floor',
+      seats: Number(seats) || 4
+    });
+    res.status(201).json(out);
   } catch (err) {
     next(err);
   }
@@ -285,15 +294,11 @@ app.post('/api/tables', async (req, res, next) => {
 
 app.delete('/api/tables/:id', async (req, res, next) => {
   try {
-    const db = await readDb();
-    const targetId = Number(req.params.id);
-    const before = db.tables.length;
-    db.tables = db.tables.filter((t) => Number(t.id) !== targetId);
-    if (db.tables.length === before) {
+    const tables = await store.deleteTable(Number(req.params.id));
+    if (!tables) {
       return res.status(404).json({ error: 'Table not found.' });
     }
-    await writeDb(db);
-    res.json({ tables: db.tables });
+    res.json({ tables });
   } catch (err) {
     next(err);
   }
@@ -314,10 +319,10 @@ app.get('/api/qr', async (req, res) => {
     }
 
     const dataUrl = await QRCode.toDataURL(targetUrl, {
-      width: 320,
+      width: 360,
       margin: 2,
       color: {
-        dark: '#1f1610',
+        dark: '#141413',
         light: '#ffffff'
       }
     });
@@ -328,26 +333,26 @@ app.get('/api/qr', async (req, res) => {
   }
 });
 
-// Online Payment Intent (UPI / Gateway ready)
+// Online Payment Intent
 app.post('/api/payments/create-intent', async (req, res) => {
   try {
-    const db = await readDb();
+    const catalog = await store.getCatalog();
     const { items, tableNumber, voucherCode } = req.body || {};
-    const built = buildOrderLines(items, db.menu);
+    const built = buildOrderLines(items, catalog.menu);
     if (built.error) {
       return res.status(400).json({ error: built.error });
     }
 
-    const voucherApplied = applyVoucher(voucherCode, built.subtotalAmount, db.vouchers);
+    const voucherApplied = applyVoucher(voucherCode, built.subtotalAmount, catalog.vouchers);
     if (voucherApplied.error) {
       return res.status(400).json({ error: voucherApplied.error });
     }
 
     const payableAmount = voucherApplied.finalAmount;
     const intentId = `PAY-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-    const upiId = db.cafe.upiId || 'tapribrew@upi';
-    const payeeName = db.cafe.upiPayeeName || db.cafe.name || 'Roadside Cafe';
-    const note = `Table ${tableNumber || 'Counter'} Order ${intentId}`;
+    const upiId = catalog.cafe.upiId || 'kettli@okaxis';
+    const payeeName = catalog.cafe.upiPayeeName || catalog.cafe.name || 'Kettli';
+    const note = `Table ${tableNumber || 'Counter'} ${intentId}`;
 
     const upiUri =
       `upi://pay?pa=${encodeURIComponent(upiId)}` +
@@ -357,12 +362,12 @@ app.post('/api/payments/create-intent', async (req, res) => {
       `&tn=${encodeURIComponent(note)}`;
 
     const qrDataUrl = await QRCode.toDataURL(upiUri, {
-      width: 260,
+      width: 280,
       margin: 2,
-      color: { dark: '#1f1610', light: '#ffffff' }
+      color: { dark: '#141413', light: '#ffffff' }
     });
 
-    const intent = {
+    const intent = await store.createPaymentIntent({
       intentId,
       amount: payableAmount,
       subtotalAmount: built.subtotalAmount,
@@ -374,13 +379,10 @@ app.post('/api/payments/create-intent', async (req, res) => {
       createdAt: new Date().toISOString(),
       paidAt: null,
       providerRef: null
-    };
-
-    db.paymentIntents[intentId] = intent;
-    await writeDb(db);
+    });
 
     res.status(201).json({
-      intentId,
+      intentId: intent.intentId,
       amount: intent.amount,
       subtotalAmount: intent.subtotalAmount,
       discountAmount: intent.discountAmount,
@@ -390,32 +392,25 @@ app.post('/api/payments/create-intent', async (req, res) => {
       upiUri,
       qrDataUrl
     });
-  } catch {
+  } catch (err) {
+    console.error(err);
     res.status(500).json({ error: 'Could not initialize online payment.' });
   }
 });
 
 app.post('/api/payments/verify', async (req, res, next) => {
   try {
-    const db = await readDb();
     const { intentId, methodLabel, transactionRef } = req.body || {};
-    const intent = db.paymentIntents[intentId];
+    const intent = await store.verifyPaymentIntent(intentId, {
+      methodLabel: typeof methodLabel === 'string' && methodLabel.trim() ? methodLabel.trim() : 'UPI / Online',
+      providerRef:
+        typeof transactionRef === 'string' && transactionRef.trim()
+          ? transactionRef.trim()
+          : `TXN${Date.now().toString().slice(-8)}`
+    });
     if (!intent) {
       return res.status(404).json({ error: 'Payment session not found.' });
     }
-    if (intent.status === 'paid') {
-      return res.json({ intent });
-    }
-
-    intent.status = 'paid';
-    intent.paidAt = new Date().toISOString();
-    intent.methodLabel = typeof methodLabel === 'string' && methodLabel.trim() ? methodLabel.trim() : 'UPI / Online';
-    intent.providerRef =
-      typeof transactionRef === 'string' && transactionRef.trim()
-        ? transactionRef.trim()
-        : `TXN${Date.now().toString().slice(-8)}`;
-
-    await writeDb(db);
     res.json({ intent });
   } catch (err) {
     next(err);
@@ -425,15 +420,10 @@ app.post('/api/payments/verify', async (req, res, next) => {
 // Orders API
 app.get('/api/orders', async (req, res, next) => {
   try {
-    const db = await readDb();
-    let orders = [...db.orders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    if (req.query.status) {
-      const allowed = String(req.query.status).split(',');
-      orders = orders.filter((o) => allowed.includes(o.status));
-    }
-    if (req.query.table) {
-      orders = orders.filter((o) => String(o.tableNumber) === String(req.query.table));
-    }
+    const orders = await store.listOrders({
+      status: req.query.status,
+      table: req.query.table
+    });
     res.json({ orders });
   } catch (err) {
     next(err);
@@ -442,8 +432,7 @@ app.get('/api/orders', async (req, res, next) => {
 
 app.get('/api/orders/:id', async (req, res, next) => {
   try {
-    const db = await readDb();
-    const order = db.orders.find((o) => o.id === req.params.id);
+    const order = await store.getOrder(req.params.id);
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
     }
@@ -455,7 +444,7 @@ app.get('/api/orders/:id', async (req, res, next) => {
 
 app.post('/api/orders', async (req, res, next) => {
   try {
-    const db = await readDb();
+    const catalog = await store.getCatalog();
     const {
       tableNumber,
       customerName,
@@ -475,12 +464,12 @@ app.post('/api/orders', async (req, res, next) => {
       return res.status(400).json({ error: 'Payment method must be cash or online.' });
     }
 
-    const built = buildOrderLines(items, db.menu);
+    const built = buildOrderLines(items, catalog.menu);
     if (built.error) {
       return res.status(400).json({ error: built.error });
     }
 
-    const voucherApplied = applyVoucher(voucherCode, built.subtotalAmount, db.vouchers);
+    const voucherApplied = applyVoucher(voucherCode, built.subtotalAmount, catalog.vouchers);
     if (voucherApplied.error) {
       return res.status(400).json({ error: voucherApplied.error });
     }
@@ -490,14 +479,14 @@ app.post('/api/orders', async (req, res, next) => {
     let paymentStatus = 'cash_due';
     let paymentDetails = {
       method: 'cash',
-      label: 'Cash (Pay at Counter / Table)',
+      label: 'Cash at Counter',
       paidAt: null,
       intentId: null,
       transactionRef: null
     };
 
     if (paymentMethod === 'online') {
-      const intent = paymentIntentId ? db.paymentIntents[paymentIntentId] : null;
+      const intent = paymentIntentId ? await store.getPaymentIntent(paymentIntentId) : null;
       if (!intent || intent.status !== 'paid') {
         return res.status(400).json({
           error: 'Online payment must be completed before sending the order to the kitchen.'
@@ -505,17 +494,17 @@ app.post('/api/orders', async (req, res, next) => {
       }
       if (intent.amount !== finalAmount) {
         return res.status(400).json({
-          error: 'Cart total changed after payment was created. Please retry payment.'
+          error: 'Order total changed after payment was created. Please retry payment.'
         });
       }
       if (intent.usedByOrderId) {
-        return res.status(400).json({ error: 'This payment has already been used for another order.' });
+        return res.status(400).json({ error: 'This payment reference has already been used.' });
       }
 
       paymentStatus = 'paid';
       paymentDetails = {
         method: 'online',
-        label: intent.methodLabel || 'Online / UPI',
+        label: intent.methodLabel || 'UPI / Online',
         paidAt: intent.paidAt,
         intentId: intent.intentId,
         transactionRef: intent.providerRef
@@ -523,43 +512,37 @@ app.post('/api/orders', async (req, res, next) => {
     }
 
     const now = new Date().toISOString();
-    const orderNumber = db.nextOrderNumber++;
-    const orderId = `ORD-${orderNumber}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const suffix = crypto.randomBytes(2).toString('hex').toUpperCase();
 
-    const order = {
-      id: orderId,
-      orderNumber,
-      tableNumber: tableStr,
-      customerName: typeof customerName === 'string' ? customerName.trim().slice(0, 60) : '',
-      customerPhone: typeof customerPhone === 'string' ? customerPhone.trim().slice(0, 20) : '',
-      notes: typeof notes === 'string' ? notes.trim().slice(0, 200) : '',
-      items: built.items,
-      subtotalAmount: built.subtotalAmount,
-      discountAmount: voucherApplied.discountAmount,
-      voucherCode: voucherApplied.voucher ? voucherApplied.voucher.code : null,
-      totalAmount: finalAmount,
-      estimatedMinutes: built.estimatedMinutes,
-      paymentMethod,
-      paymentStatus,
-      paymentDetails,
-      status: 'pending',
-      createdAt: now,
-      updatedAt: now,
-      statusHistory: [
-        {
-          status: 'pending',
-          at: now,
-          message: STATUS_MESSAGES.pending
-        }
-      ]
-    };
-
-    if (paymentMethod === 'online' && paymentIntentId && db.paymentIntents[paymentIntentId]) {
-      db.paymentIntents[paymentIntentId].usedByOrderId = order.id;
-    }
-
-    db.orders.push(order);
-    await writeDb(db);
+    const order = await store.createOrder(
+      {
+        suffix,
+        tableNumber: tableStr,
+        customerName: typeof customerName === 'string' ? customerName.trim().slice(0, 60) : '',
+        customerPhone: typeof customerPhone === 'string' ? customerPhone.trim().slice(0, 20) : '',
+        notes: typeof notes === 'string' ? notes.trim().slice(0, 200) : '',
+        items: built.items,
+        subtotalAmount: built.subtotalAmount,
+        discountAmount: voucherApplied.discountAmount,
+        voucherCode: voucherApplied.voucher ? voucherApplied.voucher.code : null,
+        totalAmount: finalAmount,
+        estimatedMinutes: built.estimatedMinutes,
+        paymentMethod,
+        paymentStatus,
+        paymentDetails,
+        status: 'pending',
+        createdAt: now,
+        updatedAt: now,
+        statusHistory: [
+          {
+            status: 'pending',
+            at: now,
+            message: STATUS_MESSAGES.pending
+          }
+        ]
+      },
+      paymentMethod === 'online' ? paymentIntentId : null
+    );
 
     broadcastEvent('order_created', { order });
     res.status(201).json({ order });
@@ -570,32 +553,18 @@ app.post('/api/orders', async (req, res, next) => {
 
 app.patch('/api/orders/:id/status', async (req, res, next) => {
   try {
-    const db = await readDb();
-    const order = db.orders.find((o) => o.id === req.params.id);
-    if (!order) {
-      return res.status(404).json({ error: 'Order not found.' });
-    }
-
     const { status, note } = req.body || {};
     const validStatuses = ['pending', 'preparing', 'ready', 'served', 'cancelled'];
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ error: 'Invalid order status.' });
     }
 
-    if (order.status === status) {
-      return res.json({ order });
+    const msg = typeof note === 'string' && note.trim() ? note.trim() : STATUS_MESSAGES[status];
+    const order = await store.updateOrderStatus(req.params.id, status, msg);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
     }
 
-    const now = new Date().toISOString();
-    order.status = status;
-    order.updatedAt = now;
-    order.statusHistory.push({
-      status,
-      at: now,
-      message: typeof note === 'string' && note.trim() ? note.trim() : STATUS_MESSAGES[status]
-    });
-
-    await writeDb(db);
     broadcastEvent('order_updated', { order });
     res.json({ order });
   } catch (err) {
@@ -605,30 +574,16 @@ app.patch('/api/orders/:id/status', async (req, res, next) => {
 
 app.patch('/api/orders/:id/payment', async (req, res, next) => {
   try {
-    const db = await readDb();
-    const order = db.orders.find((o) => o.id === req.params.id);
-    if (!order) {
-      return res.status(404).json({ error: 'Order not found.' });
-    }
-
     const { paymentStatus } = req.body || {};
     if (paymentStatus !== 'paid' && paymentStatus !== 'cash_due') {
       return res.status(400).json({ error: 'Invalid paymentStatus.' });
     }
 
-    const now = new Date().toISOString();
-    order.paymentStatus = paymentStatus;
-    order.updatedAt = now;
-    if (paymentStatus === 'paid') {
-      order.paymentDetails.paidAt = now;
-      if (order.paymentMethod === 'cash') {
-        order.paymentDetails.label = 'Cash (Collected)';
-      }
-    } else {
-      order.paymentDetails.paidAt = null;
+    const order = await store.updateOrderPayment(req.params.id, paymentStatus);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
     }
 
-    await writeDb(db);
     broadcastEvent('order_updated', { order });
     res.json({ order });
   } catch (err) {
@@ -643,7 +598,8 @@ app.use((err, _req, res, _next) => {
 
 if (require.main === module) {
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Roadside Cafe server running at http://localhost:${PORT}`);
+    const info = store.getBackendInfo();
+    console.log(`Kettli server running at http://localhost:${PORT} (backend: ${info.backend})`);
   });
 }
 
