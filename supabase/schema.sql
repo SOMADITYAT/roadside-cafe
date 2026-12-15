@@ -144,3 +144,8 @@ create policy "Public read cafe_tables" on cafe_tables for select using (true);
 create policy "Public read menu_items" on menu_items for select using (true);
 create policy "Public read vouchers" on vouchers for select using (true);
 create policy "Public read orders" on orders for select using (true);
+
+-- Staff accounts are private; only server-side service role can access them.
+create table if not exists staff_users(id uuid primary key default gen_random_uuid(),email text not null unique,full_name text not null,role text not null check(role in('cook','admin','super_admin')),password_hash text not null,active boolean not null default true,created_at timestamptz not null default now(),updated_at timestamptz not null default now());
+create index if not exists staff_users_role_active_idx on staff_users(role,active);
+alter table staff_users enable row level security;

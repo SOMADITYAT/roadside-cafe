@@ -21,3 +21,6 @@ Table QR ordering, real-time Kitchen Display System (KDS), Cash & UPI payment ve
 npm install
 npm start
 ```
+
+## Staff logins
+Run the updated `supabase/schema.sql` in Supabase SQL Editor. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and a random `AUTH_TOKEN_SECRET` (at least 32 characters) in local/Vercel environment variables. For initial setup, set `BOOTSTRAP_SUPER_ADMIN_EMAIL`, `BOOTSTRAP_SUPER_ADMIN_NAME`, and `BOOTSTRAP_SUPER_ADMIN_PASSWORD` (12+ characters), then run `npm run create-super-admin` once locally; remove the bootstrap password afterwards. The Super Admin dashboard creates Cook/Admin accounts. Login URLs: `/cook/login`, `/admin/login`, `/super-admin/login`.

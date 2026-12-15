@@ -5,13 +5,20 @@ const os = require('os');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
 const store = require('./data/store');
+const auth = require('./auth');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const IS_SERVERLESS = Boolean(process.env.VERCEL);
 
 app.use(express.json({ limit: '1mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use((req,res,next)=>{if(['/admin.html','/kitchen.html','/super-admin.html'].includes(req.path))return res.status(404).end();return express.static(path.join(__dirname,'public'))(req,res,next)});
+app.get('/cook/login',(_req,res)=>res.sendFile(path.join(__dirname,'public','cook-login.html')));
+app.get('/admin/login',(_req,res)=>res.sendFile(path.join(__dirname,'public','admin-login.html')));
+app.get('/super-admin/login',(_req,res)=>res.sendFile(path.join(__dirname,'public','super-admin-login.html')));
+app.post('/api/auth/login',auth.login);app.post('/api/auth/logout',auth.logout);
+app.get('/api/auth/me',auth.requireAuth,(req,res)=>res.json({user:{id:req.staff.sub,email:req.staff.email,name:req.staff.name,role:req.staff.role}}));
+app.post('/api/auth/staff',auth.requireAuth,auth.allowRoles('super_admin'),auth.createStaff);
 
 const sseClients = new Set();
 
@@ -143,13 +150,15 @@ const STATUS_MESSAGES = {
 };
 
 // Page routes
-app.get('/kitchen', (_req, res) => {
+app.get('/kitchen', auth.requirePage('cook','/cook/login'), (_req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'kitchen.html'));
 });
 
-app.get('/admin', (_req, res) => {
+app.get('/admin', auth.requirePage('admin','/admin/login'), (_req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
+
+app.get('/super-admin',auth.requirePage('super_admin','/super-admin/login'),(_req,res)=>res.sendFile(path.join(__dirname,'public','super-admin.html')));
 
 // Backend status & public config
 app.get('/api/health', (_req, res) => {
@@ -163,7 +172,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 // Real-time SSE stream
-app.get('/api/events', (req, res) => {
+app.get('/api/events', auth.requireAuth, auth.allowRoles('cook','admin','super_admin'), (req, res) => {
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache, no-transform',
@@ -243,7 +252,7 @@ app.post('/api/vouchers/validate', async (req, res, next) => {
   }
 });
 
-app.patch('/api/cafe', async (req, res, next) => {
+app.patch('/api/cafe', auth.requireAuth, auth.allowRoles('admin','super_admin'), async (req, res, next) => {
   try {
     const { name, tagline, upiId, upiPayeeName } = req.body || {};
     const patch = {};
@@ -261,7 +270,7 @@ app.patch('/api/cafe', async (req, res, next) => {
   }
 });
 
-app.patch('/api/menu/:id', async (req, res, next) => {
+app.patch('/api/menu/:id', auth.requireAuth, auth.allowRoles('admin','super_admin'), async (req, res, next) => {
   try {
     const { available, price } = req.body || {};
     const patch = {};
@@ -278,7 +287,7 @@ app.patch('/api/menu/:id', async (req, res, next) => {
   }
 });
 
-app.post('/api/tables', async (req, res, next) => {
+app.post('/api/tables', auth.requireAuth, auth.allowRoles('admin','super_admin'), async (req, res, next) => {
   try {
     const { label, area, seats } = req.body || {};
     const out = await store.addTable({
@@ -292,7 +301,7 @@ app.post('/api/tables', async (req, res, next) => {
   }
 });
 
-app.delete('/api/tables/:id', async (req, res, next) => {
+app.delete('/api/tables/:id', auth.requireAuth, auth.allowRoles('admin','super_admin'), async (req, res, next) => {
   try {
     const tables = await store.deleteTable(Number(req.params.id));
     if (!tables) {
@@ -418,7 +427,7 @@ app.post('/api/payments/verify', async (req, res, next) => {
 });
 
 // Orders API
-app.get('/api/orders', async (req, res, next) => {
+app.get('/api/orders', auth.requireAuth, auth.allowRoles('cook','admin','super_admin'), async (req, res, next) => {
   try {
     const orders = await store.listOrders({
       status: req.query.status,
@@ -430,7 +439,7 @@ app.get('/api/orders', async (req, res, next) => {
   }
 });
 
-app.get('/api/orders/:id', async (req, res, next) => {
+app.get('/api/orders/:id', auth.requireAuth, auth.allowRoles('cook','admin','super_admin'), async (req, res, next) => {
   try {
     const order = await store.getOrder(req.params.id);
     if (!order) {
@@ -551,7 +560,7 @@ app.post('/api/orders', async (req, res, next) => {
   }
 });
 
-app.patch('/api/orders/:id/status', async (req, res, next) => {
+app.patch('/api/orders/:id/status', auth.requireAuth, auth.allowRoles('cook','admin','super_admin'), async (req, res, next) => {
   try {
     const { status, note } = req.body || {};
     const validStatuses = ['pending', 'preparing', 'ready', 'served', 'cancelled'];
@@ -572,7 +581,7 @@ app.patch('/api/orders/:id/status', async (req, res, next) => {
   }
 });
 
-app.patch('/api/orders/:id/payment', async (req, res, next) => {
+app.patch('/api/orders/:id/payment', auth.requireAuth, auth.allowRoles('admin','super_admin'), async (req, res, next) => {
   try {
     const { paymentStatus } = req.body || {};
     if (paymentStatus !== 'paid' && paymentStatus !== 'cash_due') {
